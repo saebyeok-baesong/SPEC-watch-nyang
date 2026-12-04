@@ -20,7 +20,9 @@
 ## 결정 기록
 
 - [0001 레포 구조와 팀별 소유](adr/0001-repo-structure.md)
+- [0002 매무새와 와치냥 분리, Alloy 로 로그와 지표 보내기](adr/0002-observability-separation.md)
 
 ## 계약
 
 - [Alertmanager 경보 → OPS 장애 대응 봇](contracts/alertmanager-webhook.md)
+- [매무새 로그와 지표 → 와치냥](contracts/log-shipping.md)
