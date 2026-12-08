@@ -1,6 +1,6 @@
 # 매무새 로그와 지표 → 와치냥
 
-- 보내는 쪽: SERVICE api, web (stdout, `/metrics`, `/health/ready`), INFRA 의 Alloy
+- 보내는 쪽: SERVICE api, web (stdout/stderr, `/metrics`, `/health/ready`), INFRA 의 Alloy
 - 받는 쪽: 와치냥 Loki, Prometheus 와 그 위의 Loki 규칙, OPS
 - 바꿀 때: fullstack, infra 함께 리뷰
 
@@ -8,7 +8,7 @@
 
 ## 로그 한 줄
 
-api 는 stdout 에 한 줄에 JSON 하나를 쓴다(`backend/app/core/logging.py`). 스택트레이스도 `exc_info` 한 필드에 담는다. Alloy 는 이 줄을 감싸거나 고치지 않고 그대로 Loki 에 넣는다.
+api 는 stdout 이나 stderr 에 한 줄에 JSON 하나를 쓴다(`backend/app/core/logging.py`, 지금은 `StreamHandler` 기본값인 stderr). Alloy 는 kubelet 이 남긴 컨테이너 로그 파일을 읽으므로 두 스트림을 모두 수집하고, 컨테이너 안에 파일로 쓴 로그는 수집하지 않는다. 스택트레이스도 `exc_info` 한 필드에 담는다. Alloy 는 이 줄을 감싸거나 고치지 않고 그대로 Loki 에 넣는다.
 
 | 필드 | 값 | 쓰는 곳 |
 | --- | --- | --- |

@@ -23,7 +23,7 @@
 ```mermaid
 flowchart LR
     subgraph M[매무새]
-      APP[api, web<br/>stdout JSON 로그] --> AL[Alloy]
+      APP[api, web<br/>stdout/stderr JSON 로그] --> AL[Alloy]
       EV[Pod 이벤트] --> AL
       MET[api /metrics<br/>kube-state-metrics<br/>/health/ready 탐침] --> AL
     end
