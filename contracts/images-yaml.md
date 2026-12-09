@@ -4,7 +4,7 @@ INFRA 레포에서 각 앱이 지금 어떤 이미지로 떠 있어야 하는지
 
 | 쓰는 쪽 | 하는 일 |
 | --- | --- |
-| SERVICE, OPS의 CI(이미지 PR App) | 새 이미지를 ECR에 올린 뒤 자기 앱 줄을 새 digest로 바꾸는 PR을 엽니다. 사람이 리뷰하고 merge합니다 |
+| SERVICE, OPS의 CI(이미지 PR App) | 새 이미지를 ECR에 올린 뒤 자기 앱 줄을 새 digest로 바꾸는 PR을 엽니다. INFRA 필수 검사 `image-pr-guard`가 통과하면 auto-merge로 들어갑니다([adr 0003](../adr/0003-image-pr-automerge.md)) |
 | Argo CD | `main`의 이 파일대로 sync합니다 |
 | OPS 장애 대응 봇(롤백 App) | 이력을 읽고, 롤백 때 한 앱 줄을 직전 digest로 되돌리는 PR을 열고, Discord에서 승인되면 리뷰 없이 merge합니다 |
 
