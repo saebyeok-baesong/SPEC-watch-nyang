@@ -47,8 +47,8 @@ security
   session_ref           가명?
   resource_type         문자열? (32)
   resource_ref          가명?
-  failed_count          정수?                           지금까지 실패 횟수
-  lock_threshold        정수?                           잠금 기준 횟수
+  failed_count          정수?                           지금까지 실패한 횟수
+  lock_threshold        정수?                           잠금 기준 횟수(설정값)
   revoked_count         정수?                           폐기한 토큰 수
 infra
   alert
@@ -109,7 +109,7 @@ privacy
 
 바이트 수를 완전히 같게 만들 수는 없다. 값 길이가 이벤트마다 다르기 때문이다. 대신 키 구성은 같고, 모든 문자열에 최대 길이가 있어 최대 크기가 정해진다.
 
-- 고정 길이: `event_id` 36자, `timestamp` 24자, `report_hash` 64자, 가명은 길이 통일 뒤 고정(아래 "맞출 것")
+- 고정 길이: `event_id` 36자, `timestamp` 24자, `report_hash` 64자, 가명은 `<종류>_v1_` 뒤 64자
 - 예시 3개의 실제 크기(공백 없는 JSON): 1,359 ~ 1,419 바이트
 
 ## 이름 규칙
@@ -122,9 +122,22 @@ privacy
 
 사람, IP, 세션처럼 개인을 알아볼 수 있는 값은 원문 대신 가명(ref)만 넣는다.
 
-- 형식: `<종류>_v<키 버전>_<HMAC-SHA256 16진수>`. 종류는 `usr`, `login`, `ip`, `sess`, `res`, `op` 같은 소문자다.
 - 이메일, IP, 전화번호, Discord 사용자 ID, 토큰, 비밀번호는 어느 칸에도 원문으로 넣지 않는다.
-- HMAC 키는 쓰는 쪽 저장소 안에만 둔다. 변환기를 따로 두지 않는 이유다.
+- 모든 저장소가 아래 한 가지 방법으로 만든다. 다른 서비스가 와치냥에 붙을 때도 같다.
+
+| 단계 | 규칙 |
+| --- | --- |
+| 1. 값 정리 | 앞뒤 공백을 없애고 소문자로 바꾼다 (`raw.strip().lower()`) |
+| 2. HMAC 입력 | JSON 배열 `["audit", tenant_id, 종류, 정리한 값]`. 구분자에 공백이 없고, ASCII 밖의 글자는 `\uXXXX` 로 쓴다. 파이썬: `json.dumps([...], separators=(",", ":"))` |
+| 3. HMAC | HMAC-SHA256(저장소의 가명 키, 2의 UTF-8 바이트), 16진수 64자 전체. 자르지 않는다 |
+| 4. 결과 | `<종류>_v<키 버전>_<3의 64자>`. 예: `op_v1_30d6...` |
+
+- 종류는 소문자 영어다: `usr`(서비스 사용자), `login`(입력한 로그인 ID), `ip`, `sess`, `res`(대상 자원), `op`(운영자, Discord 사용자 ID).
+- 배열 첫 값 `"audit"` 은 용도 표시다. SERVICE 가 이미 이 값으로 가명을 쌓았으므로 모든 저장소가 그대로 쓴다.
+- ASCII 밖 글자를 `\uXXXX` 로 쓰는 것은 해시용 정규화 JSON(UTF-8 그대로)과 다르다. 이것도 SERVICE 에 이미 쌓인 가명과 같게 하려는 것이다.
+- 키는 저장소마다 따로 둔다(SERVICE `AUDIT_HMAC_KEY`, OPS `ACTOR_HMAC_KEY`). 운영자와 서비스 사용자는 서로 이어 볼 일이 없고, 한쪽 키가 새도 다른 쪽 가명은 안전하다. 키는 32자 이상이다.
+- 키를 바꾸면 키 버전을 올린다(`v1` → `v2`). `privacy.key_version` 도 같이 바꾼다.
+- 기준 구현은 [`tools/check_contracts.py`](../tools/check_contracts.py) 의 `pseudonym_ref`, 시험용 공개 키로 만든 기대값은 [`fixtures/events/pseudonym-vectors.json`](../fixtures/events/pseudonym-vectors.json) 이다.
 
 ## 정규화와 해시
 
@@ -149,6 +162,7 @@ privacy
 1. 자기 코드가 만든 이벤트(SERVICE `record_event`, OPS `EventLog.emit`)가 스키마를 통과한다.
 2. 그 이벤트의 키 경로가 `fixtures/events/valid/` 예시와 같다(고정 형태).
 3. 자기 해시 함수가 `canonical-vectors.json` 과 같은 결과를 낸다.
+4. 자기 가명 함수가 `pseudonym-vectors.json` 과 같은 결과를 낸다(벡터의 시험용 키를 넣어서).
 
 ```yaml
 # .github/workflows/<기존 테스트 워크플로>.yml 에 더할 단계
@@ -189,6 +203,10 @@ def test_hash_matches_vectors():
     for v in json.loads((SPEC / "fixtures/events/canonical-vectors.json").read_text()):
         if "chain_hash" in v:
             assert my_chain_hash(v["prev_hash"], v["payload"]) == v["chain_hash"]
+
+def test_pseudonym_matches_vectors():
+    for v in json.loads((SPEC / "fixtures/events/pseudonym-vectors.json").read_text()):
+        assert my_pseudonym(v["key"], v["tenant_id"], v["kind"], v["raw"]) == v["ref"]
 ```
 
 이 레포의 [`contracts.yml`](../.github/workflows/contracts.yml) 은 스키마, 예시, 벡터가 서로 맞는지와 예시들의 키 경로가 같은지만 본다.
@@ -206,8 +224,9 @@ def test_hash_matches_vectors():
 | `ip.ref`, `session.ref` | `security.ip_ref`, `security.session_ref` |
 | `resource.type`, `resource.ref` | `security.resource_type`, `security.resource_ref` |
 | `rule_id` | `security.rule_id` |
-| `meta.attempts` | `security.lock_threshold` |
+| `meta.attempts` (설정값 `login_lock_max_attempts`) | `security.lock_threshold` |
 | `meta.failed_count` | `security.failed_count` |
+| 잠금이 걸린 순간의 실패 횟수 | `security.failed_count` 에 `lock_threshold` 와 같은 값. 코드가 `failed_login_count` 를 0 으로 되돌린 뒤 이벤트를 남기므로 그 칸을 읽으면 안 된다 |
 | `meta.revoked_count` | `security.revoked_count` |
 | `error` 가 없으면 키 생략 | `error: {"code": null}` |
 | `incident_id` 가 없으면 키 생략 | `incident_id: null` |
@@ -233,13 +252,13 @@ def test_hash_matches_vectors():
 | `meta.channel` | 뺀다. 지금은 Discord 하나뿐이다 |
 | `action.type`, `result`, `pr` | `infra.action.*` |
 | `error_code` | `error.code` |
+| `actor_ref`: 원문을 HMAC 해 16자로 자름 | 위 "가명 처리" 방식(JSON 배열 입력, 64자) |
 | `security` 없음 | 값이 모두 `null` 인 `security` 묶음 |
 
 ## 맞출 것
 
 | 차이 | 보안(SERVICE) | 인프라(OPS #10) | 제안 | 담당 |
 | --- | --- | --- | --- | --- |
-| 가명 길이와 입력 | 64자. HMAC 입력은 JSON 배열 `["audit", tenant_id, 종류, 소문자 정리한 값]` | 16자로 자름. HMAC 입력은 원문 그대로 | SERVICE 방식으로 통일(64자, JSON 배열 입력). 통일하면 가명 길이도 고정된다 | 인프라 |
 | 사건 번호 날짜 | `INC-` 의 날짜가 UTC | `INF-` 의 날짜가 KST | 둘 다 KST. 화면, 일일 집계가 한국 날짜 기준이다 | 보안, 풀스택 |
 | 사건 열림 이벤트 이름 | `incident.opened` (도메인 접두사 없음) | `inf.incident.opened` | 보안 사건은 `sec.incident.opened` 처럼 접두사를 붙인다 | 보안 |
 | stdout 에도 남기는가 | DB 에만 쓴다 | stdout(`logger=ops.event`)과 DB 둘 다 | 보안 이벤트도 Loki 에서 함께 볼지 정한다 | 보안 |

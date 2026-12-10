@@ -20,8 +20,8 @@
   },
   "security": {
     "rule_id": "A-01",
-    "subject_ref": "login_v1_566e72558f82986b6126f10511376f66914487a10ae3797521c64946dffc58b6",
-    "ip_ref": "ip_v1_e0d9bd390081d0ebc81ec1220f2e55b1da080c7fc478f9cabf14322c3c670cb7",
+    "subject_ref": "login_v1_e15de3321c54ab59468c8ce1f2c7675e272411070b0ca6eb46a8629e03e05671",
+    "ip_ref": "ip_v1_800c32867daeacd7817e79ddcc563e0126dc52a77d1728a7d793b1d111ad089a",
     "session_ref": null,
     "resource_type": null,
     "resource_ref": null,

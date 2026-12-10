@@ -567,12 +567,12 @@
   },
   "$defs": {
     "ref": {
-      "description": "가명. <종류>_v<키 버전>_<HMAC-SHA256 16진수>. 원문은 넣지 않는다",
+      "description": "가명. <종류>_v<키 버전>_<HMAC-SHA256 16진수 64자>. 만드는 법은 계약 문서 \"가명 처리\". 원문은 넣지 않는다",
       "type": [
         "string",
         "null"
       ],
-      "pattern": "^[a-z]+_v[0-9]+_[0-9a-f]{16,64}$",
+      "pattern": "^[a-z]+_v[0-9]+_[0-9a-f]{64}$",
       "maxLength": 80
     }
   }

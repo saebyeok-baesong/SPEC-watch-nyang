@@ -8,10 +8,13 @@
 - fixtures/events/invalid/*.json 은 스키마에 걸려야 한다
 - fixtures/events/canonical-vectors.json 의 정규화 문자열과 해시가 아래 기준 구현과 같아야 한다
 - 통과 예시들은 키 경로가 모두 같아야 한다(고정 형태). 다르면 스키마가 형태를 놓친 것이다
+- fixtures/events/pseudonym-vectors.json 의 가명이 아래 기준 구현과 같아야 한다
 
-canonical_json, chain_hash 는 기준 구현이다. SERVICE, OPS 는 같은 결과를 내는지 이 벡터로 테스트한다.
+canonical_json, chain_hash, content_hash, pseudonym_ref 는 기준 구현이다.
+SERVICE, OPS 는 같은 결과를 내는지 이 벡터로 테스트한다.
 """
 import hashlib
+import hmac
 import json
 import sys
 from pathlib import Path
@@ -22,6 +25,11 @@ ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = ROOT / "contracts/schemas/common-event-1.0.schema.json"
 EVENTS = ROOT / "fixtures/events"
 VECTORS = EVENTS / "canonical-vectors.json"
+PSEUDONYMS = EVENTS / "pseudonym-vectors.json"
+
+# 벡터와 예시를 만들 때만 쓰는 공개 키. 실제 키는 각 저장소의 비밀 값이다
+TEST_KEY = "watchnyang-spec-test-key-not-a-secret-v1"
+TENANT = "watchnyang-default"
 
 
 def canonical_json(payload: dict) -> str:
@@ -37,6 +45,28 @@ def chain_hash(prev_hash: str | None, payload: dict) -> str:
 def content_hash(payload: dict) -> str:
     """체인이 아닌 단일 문서 해시(report_hash 등)."""
     return hashlib.sha256(canonical_json(payload).encode()).hexdigest()
+
+
+def pseudonym_ref(key: str, tenant_id: str, kind: str, raw: str, key_version: str = "v1") -> str:
+    """가명. HMAC-SHA256(키, JSON 배열 ["audit", tenant_id, kind, 앞뒤 공백 없앤 소문자 값]).
+
+    JSON 배열은 구분자에 공백이 없고, ASCII 밖의 글자는 \\uXXXX 로 쓴다(파이썬 json.dumps 기본값).
+    SERVICE 가 이미 이 방식으로 쌓은 가명과 같아야 하므로 바꾸지 않는다.
+    """
+    msg = json.dumps(["audit", tenant_id, kind, raw.strip().lower()], separators=(",", ":")).encode()
+    return f"{kind}_{key_version}_{hmac.new(key.encode(), msg, hashlib.sha256).hexdigest()}"
+
+
+def build_pseudonyms() -> list[dict]:
+    cases = [
+        ("로그인 ID, 앞뒤 공백과 대문자는 정리한다", "login", "  Kim.Mingyu@Example.com "),
+        ("IP", "ip", "203.0.113.7"),
+        ("Discord 사용자 ID(운영자)", "op", "123456789012345678"),
+        ("CLI 승인자, ASCII 밖 글자", "op", "cli:김민규"),
+    ]
+    return [{"name": n, "key": TEST_KEY, "tenant_id": TENANT, "kind": k, "raw": r,
+             "message": json.dumps(["audit", TENANT, k, r.strip().lower()], separators=(",", ":")),
+             "ref": pseudonym_ref(TEST_KEY, TENANT, k, r)} for n, k, r in cases]
 
 
 def key_paths(value, prefix: str = "") -> list[str]:
@@ -73,7 +103,8 @@ def build_vectors() -> list[dict]:
 def main() -> int:
     if "--vectors" in sys.argv:
         VECTORS.write_text(json.dumps(build_vectors(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        print(f"wrote {VECTORS.relative_to(ROOT)}")
+        PSEUDONYMS.write_text(json.dumps(build_pseudonyms(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"wrote {VECTORS.relative_to(ROOT)}, {PSEUDONYMS.relative_to(ROOT)}")
         return 0
 
     validator = Draft202012Validator(_load(SCHEMA))
@@ -98,6 +129,10 @@ def main() -> int:
         if "content_hash" in v:
             ok = ok and content_hash(v["payload"]) == v["content_hash"]
         print(f"{'ok  ' if ok else 'FAIL'} vector  {v['name']}")
+        failed += [] if ok else [v["name"]]
+    for v in _load(PSEUDONYMS):
+        ok = pseudonym_ref(v["key"], v["tenant_id"], v["kind"], v["raw"]) == v["ref"]
+        print(f"{'ok  ' if ok else 'FAIL'} pseudo  {v['name']}")
         failed += [] if ok else [v["name"]]
     return 1 if failed else 0
 
