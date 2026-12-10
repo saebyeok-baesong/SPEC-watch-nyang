@@ -1,0 +1,96 @@
+[
+  {
+    "name": "첫 감사 행(prev_hash 없음)",
+    "prev_hash": null,
+    "payload": {
+      "schema_version": "1.0",
+      "event_id": "3b0c2f6e-1d4a-4c8e-9a51-6f2e7d9b0c14",
+      "timestamp": "2026-11-30T05:12:30.120Z",
+      "tenant_id": "watchnyang-default",
+      "service": "watchnyang-api",
+      "environment": "production",
+      "source": "application",
+      "category": "security",
+      "event_name": "auth.login_failed",
+      "level": "WARN",
+      "outcome": "failure",
+      "request_id": "req-91c2",
+      "actor": null,
+      "privacy": {
+        "policy_version": "2.0",
+        "key_version": "v1",
+        "status": "sanitized",
+        "methods": [
+          "field_policy",
+          "hmac"
+        ]
+      },
+      "subject": {
+        "login_ref": "login_v1_566e72558f82986b6126f10511376f66914487a10ae3797521c64946dffc58b6"
+      },
+      "ip": {
+        "ref": "ip_v1_e0d9bd390081d0ebc81ec1220f2e55b1da080c7fc478f9cabf14322c3c670cb7"
+      },
+      "rule_id": "A-01",
+      "error": {
+        "code": "INVALID_CREDENTIALS"
+      }
+    },
+    "canonical": "{\"actor\":null,\"category\":\"security\",\"environment\":\"production\",\"error\":{\"code\":\"INVALID_CREDENTIALS\"},\"event_id\":\"3b0c2f6e-1d4a-4c8e-9a51-6f2e7d9b0c14\",\"event_name\":\"auth.login_failed\",\"ip\":{\"ref\":\"ip_v1_e0d9bd390081d0ebc81ec1220f2e55b1da080c7fc478f9cabf14322c3c670cb7\"},\"level\":\"WARN\",\"outcome\":\"failure\",\"privacy\":{\"key_version\":\"v1\",\"methods\":[\"field_policy\",\"hmac\"],\"policy_version\":\"2.0\",\"status\":\"sanitized\"},\"request_id\":\"req-91c2\",\"rule_id\":\"A-01\",\"schema_version\":\"1.0\",\"service\":\"watchnyang-api\",\"source\":\"application\",\"subject\":{\"login_ref\":\"login_v1_566e72558f82986b6126f10511376f66914487a10ae3797521c64946dffc58b6\"},\"tenant_id\":\"watchnyang-default\",\"timestamp\":\"2026-11-30T05:12:30.120Z\"}",
+    "chain_hash": "e47c83816a4e3e2f19749f954e442d3a86560a3e1c68eec8ed7057dc43f3cf6a"
+  },
+  {
+    "name": "다음 행(앞 행 해시를 이음)",
+    "prev_hash": "e47c83816a4e3e2f19749f954e442d3a86560a3e1c68eec8ed7057dc43f3cf6a",
+    "payload": {
+      "schema_version": "1.0",
+      "event_id": "fbe095c2-e4d7-4a20-8a24-19e6dc11626c",
+      "timestamp": "2026-11-30T06:00:00.000Z",
+      "tenant_id": "watchnyang-default",
+      "service": "watchnyang-ops-api",
+      "environment": "development",
+      "source": "application",
+      "category": "audit",
+      "event_name": "inf.rollback.clicked",
+      "level": "WARN",
+      "outcome": "success",
+      "actor": {
+        "ref": "op_v1_e14a1195aad4a72f"
+      },
+      "request_id": "req-7f3a",
+      "action": {
+        "type": "rollback",
+        "target": "maemusae/api"
+      },
+      "privacy": {
+        "policy_version": "2.0",
+        "key_version": "v1",
+        "status": "sanitized",
+        "methods": [
+          "field_policy",
+          "hmac"
+        ]
+      },
+      "incident_id": "INF-20261130-02"
+    },
+    "canonical": "{\"action\":{\"target\":\"maemusae/api\",\"type\":\"rollback\"},\"actor\":{\"ref\":\"op_v1_e14a1195aad4a72f\"},\"category\":\"audit\",\"environment\":\"development\",\"event_id\":\"fbe095c2-e4d7-4a20-8a24-19e6dc11626c\",\"event_name\":\"inf.rollback.clicked\",\"incident_id\":\"INF-20261130-02\",\"level\":\"WARN\",\"outcome\":\"success\",\"privacy\":{\"key_version\":\"v1\",\"methods\":[\"field_policy\",\"hmac\"],\"policy_version\":\"2.0\",\"status\":\"sanitized\"},\"request_id\":\"req-7f3a\",\"schema_version\":\"1.0\",\"service\":\"watchnyang-ops-api\",\"source\":\"application\",\"tenant_id\":\"watchnyang-default\",\"timestamp\":\"2026-11-30T06:00:00.000Z\"}",
+    "chain_hash": "74a88e6c01d58d9997b5877ba0c26f53ed7da55fc4b95e3cdeaf37afa61bd2b1"
+  },
+  {
+    "name": "키 정렬, 한글, null, 배열 순서 유지",
+    "prev_hash": null,
+    "payload": {
+      "b": 1,
+      "a": {
+        "메모": "롤백 승인",
+        "z": null,
+        "y": [
+          3,
+          1
+        ]
+      }
+    },
+    "canonical": "{\"a\":{\"y\":[3,1],\"z\":null,\"메모\":\"롤백 승인\"},\"b\":1}",
+    "content_hash": "e2886120cb3fe659fca030d6e2f65f037e99551064ac80dba17a4d3b0280b77d"
+  }
+]
