@@ -7,6 +7,7 @@
 - fixtures/events/valid/*.json 은 스키마를 통과해야 한다
 - fixtures/events/invalid/*.json 은 스키마에 걸려야 한다
 - fixtures/events/canonical-vectors.json 의 정규화 문자열과 해시가 아래 기준 구현과 같아야 한다
+- 통과 예시들은 키 경로가 모두 같아야 한다(고정 형태). 다르면 스키마가 형태를 놓친 것이다
 
 canonical_json, chain_hash 는 기준 구현이다. SERVICE, OPS 는 같은 결과를 내는지 이 벡터로 테스트한다.
 """
@@ -36,6 +37,18 @@ def chain_hash(prev_hash: str | None, payload: dict) -> str:
 def content_hash(payload: dict) -> str:
     """체인이 아닌 단일 문서 해시(report_hash 등)."""
     return hashlib.sha256(canonical_json(payload).encode()).hexdigest()
+
+
+def key_paths(value, prefix: str = "") -> list[str]:
+    """객체 안의 모든 키 경로. 고정 형태인지 비교할 때 쓴다. 배열 안은 보지 않는다."""
+    if not isinstance(value, dict):
+        return []
+    paths = []
+    for k, v in value.items():
+        path = f"{prefix}.{k}" if prefix else k
+        paths.append(path)
+        paths += key_paths(v, path)
+    return sorted(paths)
 
 
 def _load(p: Path) -> dict:
@@ -69,6 +82,11 @@ def main() -> int:
         errors = [e.message for e in validator.iter_errors(_load(p))]
         print(f"{'ok  ' if not errors else 'FAIL'} valid   {p.name}" + (f": {errors[0]}" if errors else ""))
         failed += [p.name] if errors else []
+    shapes = {p.name: key_paths(_load(p)) for p in sorted((EVENTS / "valid").glob("*.json"))}
+    same = len({tuple(v) for v in shapes.values()}) == 1
+    count = len(next(iter(shapes.values()))) if shapes else 0
+    print(f"{'ok  ' if same else 'FAIL'} shape   통과 예시 {len(shapes)}개의 키 경로가 모두 같다({count}개)")
+    failed += [] if same else ["shape"]
     for p in sorted((EVENTS / "invalid").glob("*.json")):
         rejected = any(True for _ in validator.iter_errors(_load(p)))
         print(f"{'ok  ' if rejected else 'FAIL'} invalid {p.name}" + ("" if rejected else ": 스키마를 통과했다"))
