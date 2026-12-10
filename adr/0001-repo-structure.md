@@ -46,7 +46,7 @@ INFRA에 쓰는 GitHub App은 둘이다.
 
 | App | 키를 갖는 곳 | 하는 일 | INFRA `main` 리뷰 규칙 |
 | --- | --- | --- | --- |
-| 이미지 PR App | SERVICE, OPS의 GitHub Actions(조직 secret) | 새 digest로 `images.yaml`의 자기 줄을 바꾸는 PR을 연다 | 따른다. 사람이 리뷰하고 merge한다 |
+| 이미지 PR App | SERVICE, OPS의 GitHub Actions(조직 secret) | 새 digest로 `images.yaml`의 자기 줄을 바꾸는 PR을 연다 | 따른다. 필수 검사를 통과하면 auto-merge 한다([0003](0003-image-pr-automerge.md)) |
 | 롤백 App | 클러스터 안 OPS(Secrets Manager `maemusae/github-rollback-app`) | 롤백 PR을 열고 Discord 승인 뒤 merge한다 | 우회한다. Discord 승인이 사람 리뷰다 |
 
 둘로 나누는 이유는 다음과 같다.
