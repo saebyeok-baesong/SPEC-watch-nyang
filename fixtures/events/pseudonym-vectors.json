@@ -1,0 +1,38 @@
+[
+  {
+    "name": "로그인 ID, 앞뒤 공백과 대문자는 정리한다",
+    "key": "watchnyang-spec-test-key-not-a-secret-v1",
+    "tenant_id": "watchnyang-default",
+    "kind": "login",
+    "raw": "  Kim.Mingyu@Example.com ",
+    "message": "[\"audit\",\"watchnyang-default\",\"login\",\"kim.mingyu@example.com\"]",
+    "ref": "login_v1_e15de3321c54ab59468c8ce1f2c7675e272411070b0ca6eb46a8629e03e05671"
+  },
+  {
+    "name": "IP",
+    "key": "watchnyang-spec-test-key-not-a-secret-v1",
+    "tenant_id": "watchnyang-default",
+    "kind": "ip",
+    "raw": "203.0.113.7",
+    "message": "[\"audit\",\"watchnyang-default\",\"ip\",\"203.0.113.7\"]",
+    "ref": "ip_v1_800c32867daeacd7817e79ddcc563e0126dc52a77d1728a7d793b1d111ad089a"
+  },
+  {
+    "name": "Discord 사용자 ID(운영자)",
+    "key": "watchnyang-spec-test-key-not-a-secret-v1",
+    "tenant_id": "watchnyang-default",
+    "kind": "op",
+    "raw": "123456789012345678",
+    "message": "[\"audit\",\"watchnyang-default\",\"op\",\"123456789012345678\"]",
+    "ref": "op_v1_a036e58af8514bbd388a90a0f2e6e45d500d2d1f68beb970348ffae518a3111b"
+  },
+  {
+    "name": "CLI 승인자, ASCII 밖 글자",
+    "key": "watchnyang-spec-test-key-not-a-secret-v1",
+    "tenant_id": "watchnyang-default",
+    "kind": "op",
+    "raw": "cli:김민규",
+    "message": "[\"audit\",\"watchnyang-default\",\"op\",\"cli:\\uae40\\ubbfc\\uaddc\"]",
+    "ref": "op_v1_4ce254a6e5b54bcec94f0f0dac1d4e1309e73b0f2c15b0533d504bbe8ec776d2"
+  }
+]
