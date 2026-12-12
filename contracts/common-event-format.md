@@ -16,7 +16,7 @@
 3. **보안 값은 `security`, 인프라 값은 `infra` 에 넣는다.** 두 묶음은 모든 이벤트에 항상 있다. 보안 이벤트는 `infra` 안의 값이 모두 `null`, 인프라 이벤트는 `security` 안의 값이 모두 `null` 이다.
 4. **자유 형식 칸은 없다.** 아래 트리에 없는 키는 어느 깊이에도 넣을 수 없다. 새 값이 필요하면 이 문서와 스키마를 먼저 고친다.
 
-키는 모두 70개(객체 포함 키 경로 기준)다. 스키마의 `required` 와 `additionalProperties: false` 가 모든 객체에 걸려 있어, 키를 빼거나 더하면 계약 테스트가 실패한다.
+키는 모두 71개(객체 포함 키 경로 기준)다. 스키마의 `required` 와 `additionalProperties: false` 가 모든 객체에 걸려 있어, 키를 빼거나 더하면 계약 테스트가 실패한다.
 
 ## 전체 키 트리
 
@@ -86,6 +86,7 @@ infra
     type                rollback | fix_deploy | notify | null
     result              문자열? (32)
     pr                  정수?
+  elapsed_sec           정수?                           경보 시작부터 분석 완료까지 걸린 초. `inf.incident.closed` 만
   reason_code           문자열? (64)
   report_hash           SHA-256 16진수 64자?
 privacy
@@ -110,7 +111,7 @@ privacy
 바이트 수를 완전히 같게 만들 수는 없다. 값 길이가 이벤트마다 다르기 때문이다. 대신 키 구성은 같고, 모든 문자열에 최대 길이가 있어 최대 크기가 정해진다.
 
 - 고정 길이: `event_id` 36자, `timestamp` 24자, `report_hash` 64자, 가명은 `<종류>_v1_` 뒤 64자
-- 예시 3개의 실제 크기(공백 없는 JSON): 1,359 ~ 1,446 바이트
+- 예시 3개의 실제 크기(공백 없는 JSON): 1,378 ~ 1,465 바이트
 
 ## 이름 규칙
 
@@ -246,12 +247,15 @@ def test_pseudonym_matches_vectors():
 | `ai.node`, `model`, `tokens_in`, `tokens_out`, `cache_hit`, `llm_call_id` | `infra.ai.*` 같은 이름 |
 | `meta.docs`, `meta.doc_ids` | `infra.ai.doc_count`. 문서 ID 목록은 DB 에 있으므로 이벤트에서 뺀다 |
 | `meta.spent_usd` (실수) | `infra.ai.spent_usd_micros` (정수) |
-| `meta.outcome` | `infra.reason_code` |
+| `meta.outcome` | `infra.reason_code`. 지금 `reason_code` 에 넣던 `budget` 대신 분석 결과 값(`budget_exceeded` 등)을 그대로 쓴다 |
+| `meta.elapsed_sec` (실수) | `infra.elapsed_sec` (정수). INFRA 대시보드(`gitops/monitoring/dashboard-ops.yaml`)가 읽는 경로도 같이 바꾼다 |
 | `meta.stacktrace` | `infra.evidence.has_stacktrace` |
-| `meta.incident` | `incident_id` |
+| `meta.pod_logs`, `meta.pod_events`, `meta.deploy` | 뺀다. 근거 원본은 `inf_incident_info.incident` 에 있고, 배포를 찾았는지는 `infra.deploy.image` 로 안다 |
+| `meta.incident` (없는 장애를 누른 클릭의 버튼 값) | 뺀다. `incident_id` 는 `null`, `infra.reason_code` 는 `unknown_incident`. 버튼 값은 장애 번호 형식이 아니다 |
 | `meta.channel` | 뺀다. 지금은 Discord 하나뿐이다 |
 | `action.type`, `result`, `pr` | `infra.action.*` |
-| `error_code` | `error.code` |
+| `error_code` | `error.code`. 예외 이름은 대문자_밑줄로 바꾼다(`RuntimeError` → `RUNTIME_ERROR`) |
+| `alert.severity` 에 목록 밖의 값 | `unknown` |
 | `actor_ref`: 원문을 HMAC 해 16자로 자름 | 위 "가명 처리" 방식(JSON 배열 입력, 64자) |
 | `security` 없음 | 값이 모두 `null` 인 `security` 묶음 |
 
@@ -261,5 +265,7 @@ def test_pseudonym_matches_vectors():
 | --- | --- | --- | --- | --- |
 | 사건 번호 날짜 | `INC-` 의 날짜가 UTC | `INF-` 의 날짜가 KST | 둘 다 KST. 화면, 일일 집계가 한국 날짜 기준이다 | 보안, 풀스택 |
 | 사건 열림 이벤트 이름 | `incident.opened` (도메인 접두사 없음) | `inf.incident.opened` | 보안 사건은 `sec.incident.opened` 처럼 접두사를 붙인다 | 보안 |
-| stdout 에도 남기는가 | DB 에만 쓴다 | stdout(`logger=ops.event`)과 DB 둘 다 | 보안 이벤트도 Loki 에서 함께 볼지 정한다 | 보안 |
+| stdout 에도 남기는가 | stdout 과 DB 둘 다. `LOG_FORMAT=json` 이면 같은 payload 를 한 줄로 낸다 | stdout(`logger=ops.event`)과 DB 둘 다 | 가명 처리된 보안 이벤트가 Loki 보관 기간 동안 남아도 되는지 확인한다 | 보안 |
+| `environment` 값 | 클러스터 설정이 `APP_ENV=dev` 라 목록에 없는 값이다 | `development` | 이벤트를 만들 때 `dev` 를 `development` 로 바꾼다 | 풀스택 |
+| `service` 값 | 예시가 옛 이름 `watchnyang-api` 다 | `watchnyang-ops-api`, `-worker`, `-approvals` | 매무새 api 는 `maemusae-api` | 풀스택 |
 | 기존 감사 로그 행 | 지금 형태로 쌓인 행이 있다 | 해당 없음 | 기존 행은 그대로 둔다. 각 행의 해시는 그 행의 `payload` 로 다시 계산하므로 체인은 이어진다. 화면은 `schema_version` 이 없거나 형태가 다른 옛 행을 따로 읽는다 | 풀스택 |

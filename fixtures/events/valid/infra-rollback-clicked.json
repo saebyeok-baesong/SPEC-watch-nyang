@@ -71,6 +71,7 @@
       "result": "merged",
       "pr": 42
     },
+    "elapsed_sec": null,
     "reason_code": null,
     "report_hash": null
   },

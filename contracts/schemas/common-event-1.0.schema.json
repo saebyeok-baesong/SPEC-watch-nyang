@@ -214,6 +214,7 @@
         "ai",
         "evidence",
         "action",
+        "elapsed_sec",
         "reason_code",
         "report_hash"
       ],
@@ -509,6 +510,13 @@
               "minimum": 0
             }
           }
+        },
+        "elapsed_sec": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
         },
         "reason_code": {
           "type": [
