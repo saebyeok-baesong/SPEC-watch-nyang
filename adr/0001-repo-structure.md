@@ -2,6 +2,7 @@
 
 - 상태: 채택
 - 날짜: 2026-11-24
+- 갱신: 2026-12-11. SERVICE 레포 이름을 `SERVICE-watch-nyang`에서 `SERVICE-maemusae`로 바꿨다. 매무새(감시 대상)와 와치냥(감시, 보고)은 별개 서비스이고, 같은 클러스터에서 namespace로 나눈다([0002](0002-observability-separation.md))
 
 ## 배경
 
@@ -13,7 +14,7 @@ WatchNyang(SNACKCUP/maemusae 포크)를 EKS에 올리고 AI 기반 장애 대응
 
 | 레포 | 담당 | 바뀌는 빈도 |
 | --- | --- | --- |
-| SERVICE-watch-nyang | fullstack | 매일. upstream(SNACKCUP)을 계속 따라간다 |
+| SERVICE-maemusae | fullstack | 매일. upstream(SNACKCUP)을 계속 따라간다 |
 | OPS-watch-nyang | infra (보안 보고 경로는 security) | 자주 |
 | INFRA-watch-nyang | infra (`gitops/security/`, `iam/`은 security) | 드물게, 리뷰를 엄격하게 |
 | SPEC-watch-nyang | 세 팀 공동 | 결정이 있을 때 |

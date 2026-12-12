@@ -4,10 +4,12 @@
 
 | 레포 | 담당 | 내용 |
 | --- | --- | --- |
-| [SERVICE-watch-nyang](https://github.com/saebyeok-baesong/SERVICE-watch-nyang) | 풀스택 | WatchNyang 앱 (SNACKCUP/maemusae 포크, Next.js + FastAPI) |
+| [SERVICE-maemusae](https://github.com/saebyeok-baesong/SERVICE-maemusae) | 풀스택 | 매무새 서비스, 감시 대상 (SNACKCUP/maemusae 포크, Next.js + FastAPI). namespace `maemusae` |
 | [OPS-watch-nyang](https://github.com/saebyeok-baesong/OPS-watch-nyang) | 인프라 (보안 공동) | AI 장애 대응 자동화 (webhook, LangGraph 워커, 승인) |
 | [INFRA-watch-nyang](https://github.com/saebyeok-baesong/INFRA-watch-nyang) | 인프라 (보안 공동) | Terraform, GitOps(Argo CD), IAM |
 | SPEC-watch-nyang | 세 팀 공동 | 이 레포 |
+
+매무새(감시 대상 서비스)와 와치냥(감시, 보고 플랫폼)은 별개 서비스입니다. 같은 EKS 클러스터에서 namespace(`maemusae`, `watchnyang`)로 나눕니다([0002](adr/0002-observability-separation.md)). SERVICE 레포는 2026-12-11에 `SERVICE-watch-nyang`에서 `SERVICE-maemusae`로 이름을 바꿨습니다. 옛 이름의 링크는 이제 다른 레포로 갑니다.
 
 ## 들어 있는 것
 
