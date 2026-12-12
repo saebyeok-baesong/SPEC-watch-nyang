@@ -16,15 +16,19 @@
 | 경로 | 내용 |
 | --- | --- |
 | `adr/` | 설계 결정 기록. 세 팀에 영향이 있는 결정은 여기에 번호를 붙여 남깁니다 |
-| `contracts/` | 레포 사이의 계약 (`images.yaml` 형식, 보안 스캔 S3 업로드, 알림 payload) |
+| `contracts/` | 레포 사이의 계약 (`images.yaml` 형식, 보안 스캔 S3 업로드, 알림 payload, 공통 이벤트 형식) |
 | `fixtures/` | 여러 레포가 테스트에 함께 쓰는 예시 데이터 |
+| `tools/` | 계약 자체 검사(`python tools/check_contracts.py`). CI `contracts.yml` 이 같은 명령을 돈다 |
 
 ## 결정 기록
 
 - [0001 레포 구조와 팀별 소유](adr/0001-repo-structure.md)
 - [0002 매무새와 와치냥 분리, Alloy 로 로그와 지표 보내기](adr/0002-observability-separation.md)
+- [0003 이미지 PR 자동 병합](adr/0003-image-pr-automerge.md)
+- [0004 보안, 인프라 이벤트의 공통 형식](adr/0004-common-event-format.md) (제안)
 
 ## 계약
 
 - [Alertmanager 경보 → OPS 장애 대응 봇](contracts/alertmanager-webhook.md)
 - [매무새 로그와 지표 → 와치냥](contracts/log-shipping.md)
+- [보안, 인프라 공통 이벤트 형식 1.0](contracts/common-event-format.md)
