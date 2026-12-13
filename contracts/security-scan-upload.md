@@ -1,12 +1,12 @@
 # 보안 스캔 결과 S3 업로드
 
-GitHub Actions의 보안 스캔(Trivy, gitleaks) 결과를 OPS로 넘기는 방법입니다. 러너는 클러스터 밖이라 ClusterIP인 OPS api에 닿지 않습니다. 그래서 CI는 도구 JSON을 S3에 올리고, 클러스터 안 OPS CronJob이 가져와 security DB에 넣습니다. 클러스터 안에서 도는 kube-bench는 이 경로를 쓰지 않고 지금처럼 OPS api로 바로 보냅니다.
+GitHub Actions의 보안 스캔(Trivy, gitleaks) 결과를 OPS로 넘기는 방법입니다. 러너는 클러스터 밖이라 ClusterIP인 OPS api에 닿지 않습니다. 그래서 CI는 도구 JSON을 S3에 올리고, 클러스터 안 OPS worker가 읽어 통합 API로 보내고, 통합 API가 security 스키마에 넣습니다. 클러스터 안에서 도는 kube-bench는 이 경로를 쓰지 않고 지금처럼 OPS api로 바로 보냅니다.
 
 | 쓰는 쪽 | 하는 일 | 담당 |
 | --- | --- | --- |
 | SERVICE, OPS, INFRA의 GitHub Actions | 스캔 JSON을 자기 레포 prefix 아래에 올린다 | 각 레포 담당 팀 |
 | INFRA Terraform | 버킷, 쓰기 역할(GitHub OIDC), 읽기 역할(Pod Identity)을 만든다 | 인프라팀 |
-| OPS `python -m app.security.ingest_s3` | 새 객체를 읽어 파싱하고 security DB에 넣는다 | 인프라팀(보안 보고 경로는 보안팀) |
+| OPS worker, 통합 API | worker가 새 객체를 읽어 보내고, 통합 API가 파싱해 security 스키마에 넣는다 | 인프라팀(보안 보고 경로는 보안팀) |
 
 형식을 바꿀 때는 세 팀이 함께 리뷰합니다.
 
@@ -14,14 +14,14 @@ GitHub Actions의 보안 스캔(Trivy, gitleaks) 결과를 OPS로 넘기는 방�
 
 | 항목 | 값 |
 | --- | --- |
-| 이름 | `maemusae-security-scans-<account_id>` (INFRA Terraform 키 `security-scans`) |
+| 이름 | `maemusae-private-<account_id>` (INFRA output `security_scan_bucket`). 다른 로그와 함께 쓰는 버킷이라 `security-scans/` 아래만 쓴다 |
 | OPS 환경변수 | `SECURITY_SCAN_BUCKET` |
-| lifecycle | 90일 뒤 객체 삭제. 이미 가져온 결과는 security DB에 남는다 |
+| lifecycle | 90일 뒤 객체 삭제. 이미 가져온 결과는 security 스키마에 남는다 |
 
 ## 객체 키
 
 ```
-<repo>/<tool>/<YYYY-MM-DD>/<github_run_id>.json
+security-scans/<repo>/<tool>/<YYYY-MM-DD>/<github_run_id>.json
 ```
 
 | 자리 | 값 |
@@ -44,16 +44,16 @@ GitHub Actions의 보안 스캔(Trivy, gitleaks) 결과를 OPS로 넘기는 방�
 
 | 주체 | 권한 |
 | --- | --- |
-| 각 레포의 GitHub OIDC 역할 | `s3:PutObject`, 자기 `<repo>/` prefix 아래만 |
-| OPS CronJob(namespace `incident`, ServiceAccount `ops-security-ingest`, EKS Pod Identity) | 그 버킷에 `s3:ListBucket`, `s3:GetObject` |
+| 각 레포의 GitHub OIDC 역할 | `s3:PutObject`, 자기 `security-scans/<repo>/` 아래만 |
+| OPS worker(namespace `watchnyang`, ServiceAccount `ops-worker`, EKS Pod Identity) | `security-scans/` 아래만 `s3:ListBucket`, `s3:GetObject` |
 
 정적 AWS 키는 두지 않습니다.
 
 ## OPS가 가져가는 방법
 
-- 버킷 전체를 나열하고, 아직 가져오지 않은 키만 읽습니다. 가져온 키는 security DB에 unique로 남겨 몇 번을 돌려도 한 번만 들어갑니다.
+- 10분마다 `security-scans/` 아래를 나열하고, 아직 가져오지 않은 키만 읽습니다. 가져온 키는 security 스키마에 unique로 남겨 몇 번을 돌려도 한 번만 들어갑니다.
 - 결과의 대상(`target`)은 `repo`, 실행 링크는 `https://github.com/saebyeok-baesong/<repo>/actions/runs/<github_run_id>`입니다.
-- 키나 본문 형식이 틀린 객체는 사유를 남기고 다시 읽지 않습니다. 고쳐 올리려면 새 `github_run_id`로 올립니다.
+- 키나 본문 형식이 틀린 객체와 20MiB를 넘는 객체는 사유를 남기고 다시 읽지 않습니다. 고쳐 올리려면 새 `github_run_id`로 올립니다.
 - gitleaks 결과는 모두 CRITICAL입니다. 비밀번호나 키가 커밋에 들어간 것 자체가 바로 교체할 일입니다. 찾은 비밀값(`Secret`, `Match`)은 저장하지 않습니다.
 
 gitleaks 출력에는 찾은 비밀값이 들어 있습니다. 보내는 쪽은 이 파일을 S3 말고 다른 곳(Actions 아티팩트, 로그)에 남기지 않습니다.
@@ -84,9 +84,9 @@ jobs:
           gitleaks detect --report-format json --report-path gitleaks.json --exit-code 0
       - name: upload to S3
         env:
-          BUCKET: maemusae-security-scans-${{ vars.AWS_ACCOUNT_ID }}
+          BUCKET: maemusae-private-${{ vars.AWS_ACCOUNT_ID }}
         run: |
-          key="${GITHUB_REPOSITORY#*/}/gitleaks/$(date -u +%F)/${GITHUB_RUN_ID}.json"
+          key="security-scans/${GITHUB_REPOSITORY#*/}/gitleaks/$(date -u +%F)/${GITHUB_RUN_ID}.json"
           aws s3 cp gitleaks.json "s3://${BUCKET}/${key}" --content-type application/json
           rm -f gitleaks.json
 ```
