@@ -3,7 +3,7 @@
   "event_id": "3b0c2f6e-1d4a-4c8e-9a51-6f2e7d9b0c14",
   "timestamp": "2026-11-30T05:12:30.120Z",
   "tenant_id": "watchnyang-default",
-  "service": "watchnyang-api",
+  "service": "maemusae-api",
   "environment": "production",
   "source": "application",
   "category": "security",
