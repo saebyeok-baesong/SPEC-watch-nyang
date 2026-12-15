@@ -270,5 +270,5 @@ def test_pseudonym_matches_vectors():
 | 사건 열림 이벤트 이름 | `incident.opened` (도메인 접두사 없음) | `inf.incident.opened` | 보안 사건은 `sec.incident.opened` 처럼 접두사를 붙인다 | 보안 |
 | stdout 에도 남기는가 | stdout 과 DB 둘 다. `LOG_FORMAT=json` 이면 같은 payload 를 한 줄로 낸다 | stdout(`logger=ops.event`)과 DB 둘 다 | 가명 처리된 보안 이벤트가 Loki 보관 기간 동안 남아도 되는지 확인한다 | 보안 |
 | `environment` 값 | 클러스터 설정이 `APP_ENV=dev` 라 목록에 없는 값이다 | `development` | 이벤트를 만들 때 `dev` 를 `development` 로 바꾼다 | 풀스택 |
-| `service` 값 | 예시가 옛 이름 `watchnyang-api` 다 | `watchnyang-ops-api`, `-worker`, `-approvals` | 매무새 api 는 `maemusae-api` | 풀스택 |
+| `service` 값 | 코드가 아직 옛 이름 `watchnyang-api` 를 낸다 | `watchnyang-ops-api`, `-worker`, `-approvals` | 매무새 api 는 `maemusae-api` | 풀스택 |
 | 기존 감사 로그 행 | 지금 형태로 쌓인 행이 있다 | 해당 없음 | 기존 행은 그대로 둔다. 각 행의 해시는 그 행의 `payload` 로 다시 계산하므로 체인은 이어진다. 화면은 `schema_version` 이 없거나 형태가 다른 옛 행을 따로 읽는다 | 풀스택 |
