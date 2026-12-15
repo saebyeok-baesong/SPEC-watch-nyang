@@ -1,0 +1,87 @@
+{
+  "schema_version": "1.0",
+  "event_id": "7d2e4a91-6c3b-4f08-8e15-2b9a0c7f4d63",
+  "timestamp": "2026-12-15T05:11:42.318Z",
+  "tenant_id": "watchnyang-default",
+  "service": "maemusae-api",
+  "environment": "production",
+  "source": "application",
+  "category": "application",
+  "event_name": "app.exception.unhandled",
+  "level": "ERROR",
+  "outcome": "failure",
+  "request_id": "9f1c2d7e4b6a",
+  "incident_id": null,
+  "actor": {
+    "ref": null
+  },
+  "error": {
+    "code": "KEY_ERROR"
+  },
+  "security": {
+    "rule_id": null,
+    "subject_ref": null,
+    "ip_ref": null,
+    "session_ref": null,
+    "resource_type": null,
+    "resource_ref": null,
+    "failed_count": null,
+    "lock_threshold": null,
+    "revoked_count": null
+  },
+  "infra": {
+    "alert": {
+      "name": null,
+      "fingerprint": null,
+      "severity": null,
+      "status": null,
+      "group_size": null,
+      "deduplicated": null
+    },
+    "target": {
+      "cluster": null,
+      "namespace": "maemusae",
+      "app": "api",
+      "container": "api",
+      "pod": "api-7c9d4b-x2k8q"
+    },
+    "deploy": {
+      "image": null,
+      "previous": null,
+      "commit": null,
+      "deployed_at": null,
+      "by_rollback": null
+    },
+    "ai": {
+      "node": null,
+      "model": null,
+      "tokens_in": null,
+      "tokens_out": null,
+      "usd_micros": null,
+      "cache_hit": null,
+      "llm_call_id": null,
+      "doc_count": null,
+      "spent_usd_micros": null
+    },
+    "evidence": {
+      "has_stacktrace": null
+    },
+    "action": {
+      "type": null,
+      "result": null,
+      "pr": null
+    },
+    "elapsed_sec": null,
+    "reason_code": null,
+    "report_hash": null
+  },
+  "privacy": {
+    "policy_version": "2.0",
+    "key_version": "v1",
+    "status": "sanitized",
+    "methods": [
+      "field_policy",
+      "hmac"
+    ]
+  }
+}
