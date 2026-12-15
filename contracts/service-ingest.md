@@ -268,7 +268,7 @@ ops-api 가 재시작하면 Counter 는 0 부터 다시 센다. 규칙은 `incre
   labels: { severity: warning, kind: security }
 ```
 
-- 보안 경보(`kind="security"`)는 OPS 웹훅이 아니라 지금의 Discord 수신자로 보낸다. 보안 채널 웹훅은 아직 없다.
+- 보안 경보(`kind="security"`)는 OPS 웹훅이 아니라 기존 Discord 경보 채널로 보낸다. 보안 전용 채널은 두지 않는다.
 - Pod 상태, OOM, 준비 상태 경보(`MaemusaeApiNotReady`, `KubePodCrashLooping`, `KubePodOOMKilled`, `MaemusaeNoAvailableReplicas`, `MaemusaeMemoryNearLimit`)는 바꾸지 않는다. 매무새가 죽어 이벤트가 멈춘 것은 이 경보가 잡는다.
 
 ## 남는 위험
