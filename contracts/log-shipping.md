@@ -6,7 +6,7 @@
 
 배경은 [adr 0002](../adr/0002-observability-separation.md) 에 있다. 아래를 바꾸면 장애 근거와 준비 상태 감지가 오류 없이 조용히 빈다.
 
-매무새 이벤트와 처리하지 못한 예외, 5xx 비율은 이 경로가 아니라 통합 API 로 간다([service-ingest.md](service-ingest.md), [adr 0006](../adr/0006-service-events-to-ingest-api.md)). Loki 규칙 `MaemusaeUnhandledException`, `MaemusaeHighErrorRate` 는 이제 이 로그를 읽지 않는다. 같은 이름의 Prometheus 규칙이 통합 API 지표를 본다. 원본 로그는 장애 근거와 검색용으로 그대로 보낸다. 바꾸기 전에 이 문서를 먼저 고친다.
+와치냥이 판단에 쓰는 것(보안 이벤트, 처리하지 못한 예외, 5xx 비율)은 매무새 api 가 통합 API 를 직접 호출해 보낸다([service-ingest.md](service-ingest.md), [adr 0006](../adr/0006-service-events-to-ingest-api.md)). 이 문서의 로그 경로는 판단에 쓰지 않는 보조 경로다. 원본 로그를 Loki 에 보관해 사람이 검색하고, 장애가 열린 뒤 OPS 가 근거를 찾아볼 때만 쓴다. 경보 규칙 `MaemusaeUnhandledException`, `MaemusaeHighErrorRate` 는 이 로그를 읽지 않고 통합 API 지표를 본다. 바꾸기 전에 이 문서를 먼저 고친다.
 
 ## 로그 한 줄
 

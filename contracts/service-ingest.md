@@ -5,7 +5,9 @@
 - 기준 파일: 이벤트 형식은 [공통 이벤트 형식 1.0](common-event-format.md), 예시 [`fixtures/events/valid/application-exception-unhandled.json`](../fixtures/events/valid/application-exception-unhandled.json)
 - 바꿀 때: fullstack, infra, security 함께 리뷰. 결정 배경은 [adr 0006](../adr/0006-service-events-to-ingest-api.md)
 
-매무새 api 는 원본 이벤트를 통합 API 로 직접 보낸다. 장애와 보안 사건은 와치냥이 저장한 기록과 카운터로 판단한다. 원본 로그는 이와 따로 Alloy 가 Loki 로 보낸다([log-shipping.md](log-shipping.md)). 아래를 바꾸면 경보가 오류 없이 조용히 빈다. 바꾸기 전에 이 문서를 먼저 고친다.
+매무새 api 가 통합 API 를 직접 호출해 이벤트와 1분 요약을 보낸다. 와치냥은 이 호출로 받은 기록과 카운터로만 장애와 보안 사건을 판단한다.
+
+매무새 원본 로그(stdout)를 Alloy 가 Loki 에 보관하는 경로([log-shipping.md](log-shipping.md))는 판단에 쓰지 않는 보조 경로다. 사람이 검색하거나 장애가 열린 뒤 근거를 찾아볼 때만 쓴다. 이 계약의 호출을 대신하지 않는다. 아래를 바꾸면 경보가 오류 없이 조용히 빈다. 바꾸기 전에 이 문서를 먼저 고친다.
 
 ## 주소와 인증
 
@@ -65,7 +67,7 @@ Content-Type: application/json
 | `infra.target.pod` | Pod 이름 |
 | 나머지 | `null`. `security` 의 값과 `infra` 의 다른 묶음은 모두 `null` 이다 |
 
-스택트레이스와 예외 메시지는 이벤트에 넣지 않는다. 스키마에 칸이 없고, 원본은 Alloy 가 Loki 로 계속 보낸다. OPS 장애 근거는 지금처럼 Loki 의 `exc_info` 를 조회한다.
+스택트레이스와 예외 메시지는 이벤트에 넣지 않는다. 스키마에 칸이 없다. 장애가 열린 뒤 OPS 가 근거를 찾을 때는 보조 경로로 보관된 원본 로그(Loki 의 `exc_info`)를 조회한다.
 
 `event` 하나의 전체 예시(스키마 통과, `tools/check_contracts.py` 가 검사한다):
 

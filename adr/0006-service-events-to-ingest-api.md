@@ -18,7 +18,7 @@ OPS #13 은 보안 사건을 와치냥이 연다고 정하고, 매무새 이벤�
 
 ## 결정
 
-매무새 api 가 이벤트를 통합 API 로 직접 보내고, 장애와 보안 사건은 와치냥이 자기 기록과 카운터로 판단한다. 계약은 [contracts/service-ingest.md](../contracts/service-ingest.md) 에 둔다.
+매무새 api 가 통합 API 를 직접 호출해 이벤트와 1분 요약을 보낸다. 와치냥은 이 호출로 받은 것만으로 장애와 보안 사건을 판단한다. 와치냥이 매무새 쪽에서 판단 재료를 가져오는 수집기는 없다. 계약은 [contracts/service-ingest.md](../contracts/service-ingest.md) 에 둔다.
 
 ```mermaid
 flowchart LR
@@ -37,7 +37,7 @@ flowchart LR
     OPS --> DB
     OPS -->|/metrics 카운터| PROM
     PROM --> AM --> OPS
-    API -.->|stdout 원본 로그| AL -->|push| LOKI
+    API -.->|보조: stdout 원본 로그<br/>판단에 쓰지 않음| AL -->|push| LOKI
     OPS -->|장애 근거 조회| LOKI
 ```
 
@@ -46,7 +46,7 @@ flowchart LR
 3. 한 이벤트로 판단되는 보안 규칙(A-01, A-03, W-01)은 통합 API 가 받는 순간 사건을 연다(OPS #23). 건수로 판단하는 규칙은 통합 API 카운터를 Prometheus 규칙이 본다.
 4. `MaemusaeUnhandledException`, `MaemusaeHighErrorRate` 는 이름을 그대로 두고 Loki 규칙에서 통합 API 지표를 보는 Prometheus 규칙으로 바꾼다. 옛 규칙은 함께 두지 않고 바로 바꾼다.
 5. 매무새 `open_incident` 는 없앤다. SERVICE 에는 이슈로 요청한다.
-6. 원본 로그는 지금처럼 Alloy 가 Loki 로 보낸다. 스택트레이스는 이벤트에 넣지 않고, OPS 장애 근거는 Loki 의 `exc_info` 를 조회한다.
+6. Alloy 는 판단 경로가 아니다. 매무새 api 가 stdout 에 쓰는 원본 로그를 Loki 에 보관해 두는 보조 경로로만 남는다. 경보 규칙은 이 로그를 읽지 않는다. 사람이 검색하거나, 장애가 열린 뒤 OPS 가 근거(스택트레이스 `exc_info`)를 찾아볼 때만 쓴다. 스택트레이스는 이벤트에 넣지 않는다.
 7. Pod 상태, OOM, 준비 상태 경보(`MaemusaeApiNotReady`, `KubePodCrashLooping`, `KubePodOOMKilled`, `MaemusaeNoAvailableReplicas`, `MaemusaeMemoryNearLimit`)는 지금처럼 지표로 본다.
 
 OPS #13 과 비교하면 경로만 바뀐다. Loki 중계 대신 직접 호출이다. 보안 사건을 와치냥이 연다는 #13 의 결정은 그대로다.
@@ -65,7 +65,7 @@ OPS #13 과 비교하면 경로만 바뀐다. Loki 중계 대신 직접 호출�
 | 0002 의 이유 | 이번 판단 |
 | --- | --- |
 | 포크인 SERVICE 코드를 고쳐야 한다 | 받아들인다. 보안 이벤트는 이미 SERVICE `record_event` 가 공통 형식으로 만들고 있어, 보내는 코드 한 곳과 예외 처리기, 1분 집계만 더한다. 로그 형식 자체는 바꾸지 않는다 |
-| 와치냥이 내려가 있으면 로그를 잃는다 | 원본 로그는 잃지 않는다. 지금처럼 Alloy 가 Loki 로 보내고 다시 보낸다. POST 로 가는 것은 이벤트와 1분 요약뿐이고, 그 유실은 받아들인다(아래 결과) |
+| 와치냥이 내려가 있으면 로그를 잃는다 | 판단에 쓰는 이벤트와 1분 요약은 그동안 잃는다. 받아들인다(아래 결과). 근거용 원본 로그는 보조 경로(Alloy → Loki)가 다시 보내 남는다 |
 
 경보 중 매무새가 살아 있어야 나는 것은 이벤트 경로로 옮기지 않는다. Pod 상태, 준비 상태 탐침은 지표로 남겨 매무새가 죽어 이벤트가 멈춘 것을 잡는다.
 
