@@ -255,7 +255,11 @@ ops-api 가 재시작하면 Counter 는 0 부터 다시 센다. 규칙은 `incre
   for: 2m
   labels: { severity: warning, namespace: maemusae, app: api, container: api }
 - alert: SecurityIncidentOpen
-  expr: max by (service, severity) (security_incidents_open{job="ops-api", severity=~"P1|P2"}) > 0
+  # 사건 등급(P1, P2)은 경보의 severity 라벨과 겹쳐 incident_severity 로 옮긴다
+  expr: |
+    max by (service, incident_severity) (
+      label_replace(security_incidents_open{job="ops-api", severity=~"P1|P2"}, "incident_severity", "$1", "severity", "(.*)")
+    ) > 0
   labels: { severity: critical, kind: security }
 - alert: SecurityLoginFailureSurge
   expr: sum by (service) (increase(ingest_events_total{job="ops-api", event_name="auth.login_failed"}[5m])) > 50
