@@ -1,7 +1,7 @@
 # 보안, 인프라 공통 이벤트 형식 1.0
 
-- 보내는 쪽: SERVICE `app/audit/service.py` `record_event` (보안 감사 로그), OPS `app/events.py` `EventLog.emit` (인프라 이벤트 24종, OPS PR #10)
-- 받는 쪽: service DB `sec_audit_log.payload`, incident DB `inf_incident_history.detail_body`, Loki(`logger=ops.event`), 와치냥 Web 히스토리, 사건 보고서
+- 보내는 쪽: SERVICE `app/audit/service.py` `record_event` (보안 감사 로그), SERVICE api 의 처리하지 못한 예외(`app.exception.unhandled`), OPS `app/events.py` `EventLog.emit` (인프라 이벤트 24종, OPS PR #10)
+- 받는 쪽: service DB `sec_audit_log.payload`, incident DB `inf_incident_history.detail_body`, 통합 API 가 매무새 이벤트를 저장하는 ops DB `sec_event`, `inf_service_event`([service-ingest.md](service-ingest.md)), Loki(`logger=ops.event`), 와치냥 Web 히스토리, 사건 보고서
 - 기준 파일: [`schemas/common-event-1.0.schema.json`](schemas/common-event-1.0.schema.json), 예시 [`fixtures/events/`](../fixtures/events/)
 - 바꿀 때: 세 팀 함께 리뷰. 결정 배경은 [adr 0004](../adr/0004-common-event-format.md)
 
@@ -112,12 +112,20 @@ privacy
 바이트 수를 완전히 같게 만들 수는 없다. 값 길이가 이벤트마다 다르기 때문이다. 대신 키 구성은 같고, 모든 문자열에 최대 길이가 있어 최대 크기가 정해진다.
 
 - 고정 길이: `event_id` 36자, `timestamp` 24자, `incident_id` 16자(이 규칙 전 번호는 15자), `report_hash` 64자, 가명은 `<종류>_v1_` 뒤 64자
-- 예시 3개의 실제 크기(공백 없는 JSON): 1,379 ~ 1,466 바이트
+- 예시 4개의 실제 크기(공백 없는 JSON): 1,327 ~ 1,466 바이트
 
 ## 이름 규칙
 
 - `event_name` 은 `<도메인>.<대상>.<동작>` 이다. 소문자와 `_`, 점으로 나눈다. 동작은 과거형 분사(`opened`, `clicked`, `failed`)로 쓴다.
-- 도메인 접두사: 인프라 `inf.`(예: `inf.alert.received`), 인증 `auth.`(예: `auth.login_failed`).
+- 도메인 접두사: 인프라 `inf.`(예: `inf.alert.received`), 인증 `auth.`(예: `auth.login_failed`), 감시 대상 서비스의 애플리케이션 `app.`(예: `app.exception.unhandled`).
+
+감시 대상 서비스가 통합 API 로 보내는 애플리케이션 이벤트:
+
+| event_name | category | 언제 | 채우는 값 |
+| --- | --- | --- | --- |
+| `app.exception.unhandled` | `application` | 처리하지 못한 예외 하나마다 | `level=ERROR`, `outcome=failure`, `request_id`, `error.code`(예외 클래스 대문자_밑줄), `infra.target.namespace`, `app`, `container`, `pod`. 스택트레이스는 넣지 않는다 |
+
+자세한 값과 예시는 [service-ingest.md](service-ingest.md) 에 있다.
 - 정규식: `^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$`
 
 ## 가명 처리
@@ -268,7 +276,7 @@ def test_pseudonym_matches_vectors():
 | 사건 번호 자리 수 | `INC-YYYYMMDD-NN`, 100건부터 세 자리 | `INF-YYYYMMDD-NN`, 100건부터 세 자리 | 둘 다 처음부터 세 자리(`-001`). 자리 수가 바뀌면 문자열 정렬이 틀어진다(`-100` 이 `-11` 보다 앞) | 풀스택, 인프라 |
 | 사건 번호 겹침 | 그날 건수 + 1, 잠금 없음. 동시에 두 건이면 같은 번호가 나와 하나가 저장에 실패한다 | DB 잠금 후 그날 최댓값 + 1 | OPS 와 같게 잠금을 걸고 최댓값 + 1 로 매긴다 | 풀스택 |
 | 사건 열림 이벤트 이름 | `incident.opened` (도메인 접두사 없음) | `inf.incident.opened` | 보안 사건은 `sec.incident.opened` 처럼 접두사를 붙인다 | 보안 |
-| stdout 에도 남기는가 | stdout 과 DB 둘 다. `LOG_FORMAT=json` 이면 같은 payload 를 한 줄로 낸다 | stdout(`logger=ops.event`)과 DB 둘 다 | 가명 처리된 보안 이벤트가 Loki 보관 기간 동안 남아도 되는지 확인한다 | 보안 |
+| stdout 에도 남기는가 | stdout 과 DB 둘 다. `LOG_FORMAT=json` 이면 같은 payload 를 한 줄로 낸다. 와치냥은 이 줄을 Loki 에서 읽지 않고, 같은 payload 를 통합 API 로 받는다([adr 0006](../adr/0006-service-events-to-ingest-api.md)) | stdout(`logger=ops.event`)과 DB 둘 다 | 가명 처리된 보안 이벤트가 Loki 보관 기간 동안 남아도 되는지 확인한다 | 보안 |
 | `environment` 값 | 클러스터 설정이 `APP_ENV=dev` 라 목록에 없는 값이다 | `development` | 이벤트를 만들 때 `dev` 를 `development` 로 바꾼다 | 풀스택 |
 | `service` 값 | 코드가 아직 옛 이름 `watchnyang-api` 를 낸다 | `watchnyang-ops-api`, `-worker`, `-approvals` | 매무새 api 는 `maemusae-api` | 풀스택 |
 | 기존 감사 로그 행 | 지금 형태로 쌓인 행이 있다 | 해당 없음 | 기존 행은 그대로 둔다. 각 행의 해시는 그 행의 `payload` 로 다시 계산하므로 체인은 이어진다. 화면은 `schema_version` 이 없거나 형태가 다른 옛 행을 따로 읽는다 | 풀스택 |

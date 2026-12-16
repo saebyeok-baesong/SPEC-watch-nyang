@@ -1,10 +1,12 @@
 # 매무새 로그와 지표 → 와치냥
 
 - 보내는 쪽: SERVICE api, web (stdout/stderr, `/metrics`, `/health/ready`), INFRA 의 Alloy
-- 받는 쪽: 와치냥 Loki, Prometheus 와 그 위의 Loki 규칙, OPS
+- 받는 쪽: 와치냥 Loki, Prometheus, OPS
 - 바꿀 때: fullstack, infra 함께 리뷰
 
-배경은 [adr 0002](../adr/0002-observability-separation.md) 에 있다. 아래를 바꾸면 감지와 장애 근거가 오류 없이 조용히 빈다. 바꾸기 전에 이 문서를 먼저 고친다.
+배경은 [adr 0002](../adr/0002-observability-separation.md) 에 있다. 아래를 바꾸면 장애 근거와 준비 상태 감지가 오류 없이 조용히 빈다.
+
+와치냥이 판단에 쓰는 것(보안 이벤트, 처리하지 못한 예외, 5xx 비율)은 매무새 api 가 통합 API 를 직접 호출해 보낸다([service-ingest.md](service-ingest.md), [adr 0006](../adr/0006-service-events-to-ingest-api.md)). 이 문서의 로그 경로는 판단에 쓰지 않는 보조 경로다. 원본 로그를 Loki 에 보관해 사람이 검색하고, 장애가 열린 뒤 OPS 가 근거를 찾아볼 때만 쓴다. 경보 규칙 `MaemusaeUnhandledException`, `MaemusaeHighErrorRate` 는 이 로그를 읽지 않고 통합 API 지표를 본다. 바꾸기 전에 이 문서를 먼저 고친다.
 
 ## 로그 한 줄
 
@@ -12,15 +14,15 @@ api 는 stdout 이나 stderr 에 한 줄에 JSON 하나를 쓴다(`backend/app/c
 
 | 필드 | 값 | 쓰는 곳 |
 | --- | --- | --- |
-| `logger` | `app.error`: 처리하지 못한 예외. `app.access`: 접근 로그 | Loki 규칙 `MaemusaeUnhandledException`, `MaemusaeHighErrorRate` |
+| `logger` | `app.error`: 처리하지 못한 예외. `app.access`: 접근 로그 | OPS 장애 근거, 사람이 Grafana 에서 검색 |
 | `exc_info` | 스택트레이스 문자열 | OPS 장애 근거, 원인 분석 |
 | `request_id` | 요청 ID, 없으면 `-` | OPS 장애 근거 |
-| `status` | 응답 코드 숫자. `app.access` 에만 | 5xx 비율 |
+| `status` | 응답 코드 숫자. `app.access` 에만 | 사람이 Grafana 에서 검색 |
 | `time`, `level`, `message`, `method`, `path`, `duration_ms` | | 사람이 Grafana 에서 본다 |
 
 ## Loki 라벨
 
-Alloy 가 붙인다. Loki 규칙과 OPS 조회가 이 이름을 그대로 쓴다.
+Alloy 가 붙인다. OPS 조회가 이 이름을 그대로 쓴다.
 
 | 라벨 | 값 |
 | --- | --- |
