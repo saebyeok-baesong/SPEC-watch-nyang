@@ -169,7 +169,7 @@ CREATE INDEX ON infra_incident.inf_telemetry ((data->>'trace_id')) WHERE data ? 
 
 ## 와치냥 안에서 넘기는 모양
 
-ops-api 안의 스레드가 `inf_telemetry_batch` 를 넘기고 지운다. 5xx, 429, 연결 실패는 `tries` 만큼 30초씩 늦춰 20번까지 다시 보내고, 4xx 는 다시 보내도 같아 바로 버린다. 결과는 지표 `ingest_telemetry_forwarded_total{signal, outcome}` 로 센다. Tempo 를 두기 전까지 트레이스는 DB 에만 남는다. Alloy 는 거치지 않는다. Prometheus 가 OTLP 를 직접 받고, Loki 줄은 어차피 ops-api 가 다시 만들어야 해서다.
+ops-api 안의 스레드가 `inf_telemetry_batch` 를 넘기고 지운다. 5xx, 429, 연결 실패는 `tries` 만큼 30초씩 늦춰 20번까지 다시 보내고, 4xx 는 다시 보내도 같아 바로 버린다. 받는 쪽이 멈추면 그 신호는 그 차례에 더 보내지 않는다. 행을 잠근 채 기다리면 ops-api 의 DB 연결을 오래 잡기 때문이다. 결과는 지표 `ingest_telemetry_forwarded_total{signal, outcome}` 로 센다. Tempo 를 두기 전까지 트레이스는 DB 에만 남는다. Alloy 는 거치지 않는다. Prometheus 가 OTLP 를 직접 받고, Loki 줄은 어차피 ops-api 가 다시 만들어야 해서다.
 
 ### Loki
 
