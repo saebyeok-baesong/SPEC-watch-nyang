@@ -19,7 +19,7 @@
 | 항목 | 값 |
 | --- | --- |
 | 주소 | `http://ops-api.watchnyang.svc.cluster.local:8000/otlp`. 신호별로 `/otlp/v1/logs`, `/otlp/v1/traces`, `/otlp/v1/metrics` |
-| 프로토콜 | OTLP/HTTP. 본문은 protobuf(`Content-Type: application/x-protobuf`). gzip(`Content-Encoding: gzip`) 을 받는다. 시험용으로 OTLP JSON(`application/json`) 도 받는다 |
+| 프로토콜 | OTLP/HTTP. 본문은 protobuf(`Content-Type: application/x-protobuf`). gzip(`Content-Encoding: gzip`) 을 받는다. OTLP JSON 은 받지 않는다(415) |
 | 네트워크 | ops-api NetworkPolicy 가 `maemusae` namespace 의 api Pod 만 허용한다. 지금과 같다 |
 | 인증 | `Authorization: Bearer <토큰>`. [service-ingest.md](service-ingest.md) 의 매무새 토큰(`MAEMUSAE_TOKEN`, `OPS_INGEST_TOKEN`)과 같은 값 |
 | 크기 | 요청 하나는 압축 풀기 전 4 MiB 까지. 넘으면 413 |
@@ -111,22 +111,20 @@
 
 ## 저장 (ops DB)
 
-요청 하나는 원본 한 행(`inf_telemetry_batch`)과 기록 수만큼의 행(`inf_telemetry`)이 된다. 두 표 모두 `infra_incident` 스키마에 두고 `received_at` 날짜로 나눈다.
+요청 하나는 기록 수만큼의 행(`inf_telemetry`)이 되고, 로그와 지표는 Alloy 로 넘길 원본 한 행(`inf_telemetry_batch`)도 된다. 두 표 모두 `infra_incident` 스키마에 둔다. `inf_telemetry` 는 `received_at` 날짜(UTC)로 나눈다. `inf_telemetry_batch` 는 넘기면 지우는 대기열이라 나누지 않는다.
 
 ```sql
 CREATE TABLE infra_incident.inf_telemetry_batch (
-  batch_id    bigserial,
-  signal      text NOT NULL,          -- logs | traces | metrics
+  batch_id    bigserial PRIMARY KEY,
+  signal      text NOT NULL,          -- logs | metrics. 트레이스는 넘기지 않는다
   payload     bytea NOT NULL,         -- 받은 protobuf 그대로(마스킹 뒤)
   received_at timestamptz NOT NULL DEFAULT now(),
   tries       int NOT NULL DEFAULT 0,
-  last_error  text,
-  PRIMARY KEY (batch_id, received_at)
-) PARTITION BY RANGE (received_at);
+  last_error  text
+);
 
 CREATE TABLE infra_incident.inf_telemetry (
   telemetry_id bigserial,
-  batch_id    bigint NOT NULL,        -- inf_telemetry_batch.batch_id. batch 행은 전송 후 지우므로 FK 없음
   type        text NOT NULL,          -- log | span | metric
   time        timestamptz NOT NULL,   -- 로그는 기록 시각, span 은 시작 시각, 지표는 구간 끝 시각
   received_at timestamptz NOT NULL DEFAULT now(),
@@ -152,6 +150,7 @@ CREATE INDEX ON infra_incident.inf_telemetry ((data->>'trace_id')) WHERE data ? 
  "scope": "opentelemetry.instrumentation.fastapi", "name": "GET /orders/{id}", "kind": "server",
  "end": "2026-12-21T05:00:02.900Z", "duration_ms": 900, "status": "error", "status_message": "주문 조회 실패",
  "attrs": {"http.route": "/orders/{id}", "http.response.status_code": 500, "request_id": "9f1c2d7e4b6a"},
+ "events": [{"name": "exception", "time": "2026-12-21T05:00:02.800Z", "attrs": {"exception.type": "KeyError", "exception.message": "..."}}],
  "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "span_id": "00f067aa0ba902b7", "parent_span_id": null}
 ```
 
@@ -166,7 +165,7 @@ CREATE INDEX ON infra_incident.inf_telemetry ((data->>'trace_id')) WHERE data ? 
 - gauge, sum 지표는 `count`, `sum`, `buckets`, `bounds` 대신 `value` 하나를 둔다.
 - 처음엔 받은 span 을 모두 저장한다. 양이 늘면 오류이거나 느린 트레이스는 모두, 나머지는 `trace_id` 로 정한 일부만 저장하도록 바꾼다. SDK 의 표본 비율은 1.0 으로 둔다. SDK 가 표본을 고르면 요청이 끝나기 전에 정해서 오류 트레이스도 같은 비율로 버려진다.
 - `inf_telemetry_batch` 행은 Alloy 로 보내는 데 성공하면 지운다. 실패한 행은 ops-api 가 30초마다 다시 보낸다.
-- `inf_telemetry` 는 날짜별 파티션을 30일 뒤 통째로 지운다. 와치냥 웹은 보고서를 만들 때 근거를 웹 DB 에 스냅숏으로 떠 가므로 그보다 길게 둔다. 고치거나 지우는 권한은 파티션 정리 작업만 갖는다.
+- `inf_telemetry` 는 날짜별 파티션을 30일 뒤 통째로 지운다. 파티션은 소유자 계정의 CronJob(`python -m app.db partitions`)이 하루 한 번 3일 앞까지 만들고 지난 것을 지운다. 와치냥 웹은 보고서를 만들 때 근거를 웹 DB 에 스냅숏으로 떠 가므로 그보다 길게 둔다. 고치거나 지우는 권한은 파티션 정리 작업만 갖는다.
 
 ## 와치냥 안에서 넘기는 모양
 
