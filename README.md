@@ -29,6 +29,7 @@
 - [0003 이미지 PR 자동 병합](adr/0003-image-pr-automerge.md)
 - [0004 보안, 인프라 이벤트의 공통 형식](adr/0004-common-event-format.md) (제안)
 - [0006 매무새는 이벤트를 통합 API 로 보내고 와치냥이 판단한다](adr/0006-service-events-to-ingest-api.md) (제안)
+- [0008 매무새 로그, 트레이스, 지표는 OTLP 로 통합 API 에 보내고 DB 에 먼저 쓴다](adr/0008-otlp-telemetry.md) (제안)
 
 ## 계약
 
@@ -36,5 +37,6 @@
 - [매무새 로그와 지표 → 와치냥](contracts/log-shipping.md)
 - [보안, 인프라 공통 이벤트 형식 1.0](contracts/common-event-format.md)
 - [매무새 이벤트 → 통합 API](contracts/service-ingest.md)
+- [매무새 로그, 트레이스, 지표 → 통합 API (OTLP)](contracts/service-otlp.md) (초안)
 - [이미지 정의 파일 `images.yaml`](contracts/images-yaml.md)
 - [보안 스캔 결과 S3 업로드](contracts/security-scan-upload.md)
