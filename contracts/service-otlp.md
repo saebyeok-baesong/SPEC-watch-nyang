@@ -111,31 +111,31 @@
 
 ## 저장 (ops DB)
 
-요청 하나는 원본 한 행(`telemetry_batch`)과 기록 수만큼의 행(`telemetry`)이 된다. 두 표 모두 `received_at` 날짜로 나눈다.
+요청 하나는 원본 한 행(`inf_telemetry_batch`)과 기록 수만큼의 행(`inf_telemetry`)이 된다. 두 표 모두 `infra_incident` 스키마에 두고 `received_at` 날짜로 나눈다.
 
 ```sql
-CREATE TABLE telemetry_batch (
-  id          bigserial,
+CREATE TABLE infra_incident.inf_telemetry_batch (
+  batch_id    bigserial,
   signal      text NOT NULL,          -- logs | traces | metrics
   payload     bytea NOT NULL,         -- 받은 protobuf 그대로(마스킹 뒤)
   received_at timestamptz NOT NULL DEFAULT now(),
   tries       int NOT NULL DEFAULT 0,
   last_error  text,
-  PRIMARY KEY (id, received_at)
+  PRIMARY KEY (batch_id, received_at)
 ) PARTITION BY RANGE (received_at);
 
-CREATE TABLE telemetry (
-  id          bigserial,
-  batch_id    bigint NOT NULL,
+CREATE TABLE infra_incident.inf_telemetry (
+  telemetry_id bigserial,
+  batch_id    bigint NOT NULL,        -- inf_telemetry_batch.batch_id. batch 행은 전송 후 지우므로 FK 없음
   type        text NOT NULL,          -- log | span | metric
   time        timestamptz NOT NULL,   -- 로그는 기록 시각, span 은 시작 시각, 지표는 구간 끝 시각
   received_at timestamptz NOT NULL DEFAULT now(),
   data        jsonb NOT NULL,         -- 기록 하나 통째
-  PRIMARY KEY (id, received_at)
+  PRIMARY KEY (telemetry_id, received_at)
 ) PARTITION BY RANGE (received_at);
 
-CREATE INDEX ON telemetry ((data->>'service'), (data->>'instance'), type, time);
-CREATE INDEX ON telemetry ((data->>'trace_id')) WHERE data ? 'trace_id';
+CREATE INDEX ON infra_incident.inf_telemetry ((data->>'service'), (data->>'instance'), type, time);
+CREATE INDEX ON infra_incident.inf_telemetry ((data->>'trace_id')) WHERE data ? 'trace_id';
 ```
 
 `data` 의 모양:
@@ -165,14 +165,14 @@ CREATE INDEX ON telemetry ((data->>'trace_id')) WHERE data ? 'trace_id';
 
 - gauge, sum 지표는 `count`, `sum`, `buckets`, `bounds` 대신 `value` 하나를 둔다.
 - 처음엔 받은 span 을 모두 저장한다. 양이 늘면 오류이거나 느린 트레이스는 모두, 나머지는 `trace_id` 로 정한 일부만 저장하도록 바꾼다. SDK 의 표본 비율은 1.0 으로 둔다. SDK 가 표본을 고르면 요청이 끝나기 전에 정해서 오류 트레이스도 같은 비율로 버려진다.
-- `telemetry_batch` 행은 Alloy 로 보내는 데 성공하면 지운다. 실패한 행은 ops-api 가 30초마다 다시 보낸다.
-- `telemetry` 는 날짜별 파티션을 30일 뒤 통째로 지운다. 와치냥 웹은 보고서를 만들 때 근거를 웹 DB 에 스냅숏으로 떠 가므로 그보다 길게 둔다. 고치거나 지우는 권한은 파티션 정리 작업만 갖는다.
+- `inf_telemetry_batch` 행은 Alloy 로 보내는 데 성공하면 지운다. 실패한 행은 ops-api 가 30초마다 다시 보낸다.
+- `inf_telemetry` 는 날짜별 파티션을 30일 뒤 통째로 지운다. 와치냥 웹은 보고서를 만들 때 근거를 웹 DB 에 스냅숏으로 떠 가므로 그보다 길게 둔다. 고치거나 지우는 권한은 파티션 정리 작업만 갖는다.
 
 ## 와치냥 안에서 넘기는 모양
 
 ### Alloy
 
-ops-api 는 `telemetry_batch.payload` 를 Alloy OTLP 수신기(`:4318/v1/logs`, `/v1/metrics`, `/v1/traces`)로 보낸다. Tempo 를 두기 전까지 트레이스는 DB 에만 남고 Alloy 로 보내지 않는다.
+ops-api 는 `inf_telemetry_batch.payload` 를 Alloy OTLP 수신기(`:4318/v1/logs`, `/v1/metrics`, `/v1/traces`)로 보낸다. Tempo 를 두기 전까지 트레이스는 DB 에만 남고 Alloy 로 보내지 않는다.
 
 ### Loki
 
@@ -213,7 +213,7 @@ http_server_request_duration_seconds_count{job="maemusae-api", namespace="maemus
 ```
 
 - `MaemusaeUnhandledException` 은 지금처럼 `ingest_events_total{event_name="app.exception.unhandled"}` 를 본다. 예외 이벤트는 이 계약과 상관없이 [service-ingest.md](service-ingest.md) 로 온다.
-- 경보가 오면 OPS 는 `telemetry` 에서 `container` 가 같은(Pod 라벨이 있으면 `instance` 도 같은) 행을 `startsAt` 10분 전부터 접수 시각까지 `time` 순으로 꺼내 근거로 쓴다. 규칙의 `annotations.lookback` 으로 경보마다 바꿀 수 있다.
+- 경보가 오면 OPS 는 `inf_telemetry` 에서 `container` 가 같은(Pod 라벨이 있으면 `instance` 도 같은) 행을 `startsAt` 10분 전부터 접수 시각까지 `time` 순으로 꺼내 근거로 쓴다. 규칙의 `annotations.lookback` 으로 경보마다 바꿀 수 있다.
 - Pod 로그와 Pod 이벤트(재시작, OOM)는 매무새 프로세스가 보낼 수 없다. 지금처럼 Alloy 가 Kubernetes 에서 모은다.
 
 ## 보내는 쪽 규칙
@@ -237,7 +237,7 @@ http_server_request_duration_seconds_count{job="maemusae-api", namespace="maemus
 
 | 번호 | 정한 것 | 값 |
 | --- | --- | --- |
-| D1 | `telemetry` 보관 기간 | 30일 |
+| D1 | `inf_telemetry` 보관 기간 | 30일 |
 | D4 | 근거 조회 시작 | `startsAt` 10분 전, `annotations.lookback` 으로 바꿈 |
 | D5 | 매무새 stdout 수집 | OTLP 로그와 함께 운영하고, 안정되면 끈다. Pod 이벤트 수집은 남긴다 |
 | D7 | 트레이스 저장소 | DB 에만. Tempo 는 나중 |

@@ -19,13 +19,13 @@
 
 ## 결정
 
-매무새 api 는 OTel SDK 로 로그, 트레이스, 지표를 OTLP/HTTP 로 통합 API 에 보낸다. 통합 API 는 받은 것을 ops DB(`telemetry_batch`, `telemetry`)에 먼저 쓰고 Alloy 를 거쳐 Loki, Prometheus 로 보낸다. 계약은 [contracts/service-otlp.md](../contracts/service-otlp.md) 에 둔다.
+매무새 api 는 OTel SDK 로 로그, 트레이스, 지표를 OTLP/HTTP 로 통합 API 에 보낸다. 통합 API 는 받은 것을 ops DB(`inf_telemetry_batch`, `inf_telemetry`)에 먼저 쓰고 Alloy 를 거쳐 Loki, Prometheus 로 보낸다. 계약은 [contracts/service-otlp.md](../contracts/service-otlp.md) 에 둔다.
 
 ```mermaid
 flowchart LR
     API[매무새 api<br/>OTel SDK] -->|OTLP/HTTP| OPS[통합 API]
     API -->|공통 이벤트 POST| OPS
-    OPS --> DB[(ops DB<br/>telemetry)]
+    OPS --> DB[(ops DB<br/>inf_telemetry)]
     OPS -->|OTLP| AL[Alloy]
     AL --> LOKI[Loki]
     AL --> PROM[Prometheus]
