@@ -8,6 +8,8 @@
 
 와치냥이 판단에 쓰는 것(보안 이벤트, 처리하지 못한 예외, 5xx 비율)은 매무새 api 가 통합 API 를 직접 호출해 보낸다([service-ingest.md](service-ingest.md), [adr 0006](../adr/0006-service-events-to-ingest-api.md)). 이 문서의 로그 경로는 판단에 쓰지 않는 보조 경로다. 원본 로그를 Loki 에 보관해 사람이 검색하고, 장애가 열린 뒤 OPS 가 근거를 찾아볼 때만 쓴다. 경보 규칙 `MaemusaeUnhandledException`, `MaemusaeHighErrorRate` 는 이 로그를 읽지 않고 통합 API 지표를 본다. 바꾸기 전에 이 문서를 먼저 고친다.
 
+매무새 api 의 로그, 트레이스, 지표는 OTLP 로 통합 API 에 보내는 쪽으로 옮긴다([service-otlp.md](service-otlp.md), [adr 0008](../adr/0008-otlp-telemetry.md)). 옮기는 동안 이 문서의 stdout 경로를 함께 운영하고, OTLP 로그가 안정되면 매무새 앱 컨테이너의 stdout 수집을 끈다. Pod 이벤트 수집은 이 문서대로 남는다.
+
 ## 로그 한 줄
 
 api 는 stdout 이나 stderr 에 한 줄에 JSON 하나를 쓴다(`backend/app/core/logging.py`, 지금은 `StreamHandler` 기본값인 stderr). Alloy 는 kubelet 이 남긴 컨테이너 로그 파일을 읽으므로 두 스트림을 모두 수집하고, 컨테이너 안에 파일로 쓴 로그는 수집하지 않는다. 스택트레이스도 `exc_info` 한 필드에 담는다. Alloy 는 이 줄을 감싸거나 고치지 않고 그대로 Loki 에 넣는다.
