@@ -15,7 +15,7 @@ GET /api/v1/incidents/{incident_id}/metrics
 Authorization: Bearer <fullstack 토큰>
 ```
 
-`incident_id` 는 `GET /api/v1/incidents` 가 주는 UUID 다. 화면에 보이는 번호(`INF-20261217-001`)가 아니다.
+`incident_id` 는 `GET /api/v1/incidents` 가 주는 값 그대로다(예: `7f1d0a3e5b0c`). 화면에 보이는 번호(`INF-20261217-001`)가 아니다.
 
 | 응답 | 뜻 |
 | --- | --- |
@@ -30,7 +30,7 @@ Authorization: Bearer <fullstack 토큰>
 
 ```json
 {
-  "incident_id": "7f1d0a3e-5b0c-4a52-9f0e-2d6f1c8b7a90",
+  "incident_id": "7f1d0a3e5b0c",
   "status": "final",
   "computed_at": "2026-12-17T05:23:00.000Z",
   "http": {
@@ -50,7 +50,7 @@ Authorization: Bearer <fullstack 토큰>
 
 | 필드 | 규칙 |
 | --- | --- |
-| `status` | `in_progress` 는 값이 더 바뀔 수 있다. `final` 은 저장한 결과다. 같은 경보가 다시 울려 장애가 다시 열리면 `in_progress` 로 돌아간다 |
+| `status` | `in_progress` 는 값이 더 바뀔 수 있다. `final` 은 저장한 결과이고 바뀌지 않는다 |
 | `computed_at` | 값을 계산한 시각 |
 | `http` | 요청 수를 받지 않는 대상(예: 매무새 web)의 장애면 `null`. 지금은 매무새 api 의 장애만 값이 있다 |
 | `http.series` | `before` 시작부터 `incident` 끝까지 `step_sec` 간격. 오래된 것부터. 마지막 칸은 짧을 수 있다 |
@@ -80,13 +80,14 @@ Authorization: Bearer <fullstack 토큰>
 - 클러스터가 꺼져 있던 시간은 데이터 없음이다. 0% 로 보여 주지 않는다.
 - 화면은 비율 옆에 건수를 함께 보여 준다. 요청이 2건이면 1건만 실패해도 50% 다.
 - 증감은 화면이 두 비율을 빼서 퍼센트포인트로 보여 준다. 응답에 따로 넣지 않는다.
-- 건수는 추정값이다. Prometheus `increase()` 의 결과를 정수로 반올림하므로 실제와 조금 다를 수 있다. `series` 의 합도 `incident` 와 다를 수 있다.
+- 요청은 통합 API 가 센 시각에 들어간다. 1분 요약으로 모아 오므로 실제보다 1, 2분 늦은 칸에 보일 수 있다.
 
 ## 보내는 쪽 규칙
 
-- 구간이 끝나고 2분 뒤부터 `final` 로 계산해 ops DB 에 저장한다. 마지막 1분 요약이 도착할 시간을 둔다.
+- 구간이 끝나고 2분 뒤부터 `final` 로 계산해 ops DB 에 저장한다. 마지막 지표가 Prometheus 에 쌓일 시간을 둔다.
 - 아무도 화면을 열지 않아도 저장한다. Prometheus 는 7일치만 보관해서 나중에는 계산할 수 없다.
-- `server_errors` 를 반올림한 값이 `requests` 보다 크면 `requests` 로 맞춘다. 비율은 반올림한 건수로 계산한다.
+- 건수는 카운터 표본의 차이를 더해 구한다. Prometheus `increase()` 는 쓰지 않는다. 표본이 1분에 하나라 5분 칸의 값을 1.25배까지 부풀리고, 칸 경계의 증가분을 빠뜨린다.
+- 구한 `server_errors` 가 `requests` 보다 크면 `requests` 로 맞춘다.
 
 ### 숫자의 출처
 

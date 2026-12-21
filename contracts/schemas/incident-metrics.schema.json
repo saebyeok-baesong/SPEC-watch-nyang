@@ -5,7 +5,7 @@
   "additionalProperties": false,
   "required": ["incident_id", "status", "computed_at", "http"],
   "properties": {
-    "incident_id": { "type": "string", "format": "uuid" },
+    "incident_id": { "type": "string", "minLength": 1 },
     "status": { "enum": ["in_progress", "final"] },
     "computed_at": { "$ref": "#/$defs/time" },
     "http": {
