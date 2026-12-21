@@ -31,7 +31,8 @@
 | `OTEL_EXPORTER_OTLP_PROTOCOL` | `http/protobuf` |
 | `OTEL_EXPORTER_OTLP_HEADERS` | `Authorization=Bearer%20<토큰>` |
 | `OTEL_EXPORTER_OTLP_TIMEOUT` | `2000` (밀리초) |
-| `OTEL_RESOURCE_ATTRIBUTES` | 아래 "리소스 속성" 에서 Pod 정보는 Downward API 로 채운다 |
+| `OTEL_RESOURCE_ATTRIBUTES` | 아래 "리소스 속성". INFRA `gitops/maemusae` 가 채운다. Pod 이름은 Downward API |
+| `OTEL_LOGS_EXPORTER` | 보안팀이 마스킹을 확인하기 전에는 `none`, 그 뒤 `otlp` |
 | `OTEL_BLRP_SCHEDULE_DELAY` | `1000`. 로그는 1초마다 |
 | `OTEL_BSP_SCHEDULE_DELAY` | `5000`. 트레이스는 5초마다 |
 | `OTEL_METRIC_EXPORT_INTERVAL` | `15000`. 지표는 15초마다 |
@@ -46,7 +47,7 @@
 | --- | --- | --- |
 | `service.name` | `maemusae-api`. 토큰의 서비스와 같아야 한다 | 공통 이벤트의 `service` 와 같은 값. DB 조회 키 |
 | `service.instance.id` | Pod 이름 | DB 조회 키 |
-| `service.version` | 이미지 커밋 SHA 앞 7자리 | 배포 직후 장애인지 볼 때 |
+| `service.version` | INFRA `images.yaml` 의 이미지 digest 앞 12자. 이미지에 커밋 SHA 가 없어서다 | 배포 직후 장애인지 볼 때 |
 | `deployment.environment.name` | `production`, `staging`, `development` 중 하나. 공통 이벤트의 `environment` 와 같은 규칙 | |
 | `k8s.namespace.name` | `maemusae` | 경보 라벨 `namespace` |
 | `k8s.pod.name` | Pod 이름 | 경보 라벨 `pod` |
