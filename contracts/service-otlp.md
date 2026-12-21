@@ -2,17 +2,15 @@
 
 - 상태: 초안. [adr 0008](../adr/0008-otlp-telemetry.md)
 - 보내는 쪽: SERVICE api (OpenTelemetry SDK). web 은 이번 계약에 넣지 않는다
-- 받는 쪽: OPS ops-api(통합 API), 그 뒤의 ops DB, Alloy, Loki, Prometheus, INFRA 경보 규칙
+- 받는 쪽: OPS ops-api(통합 API), 그 뒤의 ops DB, Loki, Prometheus, INFRA 경보 규칙
 - 바꿀 때: fullstack, infra, security 함께 리뷰
 
-매무새 api 가 OTel SDK 로 로그, 트레이스, 지표를 통합 API 에 보낸다. 통합 API 는 받은 것을 ops DB 에 먼저 쓰고, 그다음 Alloy 를 거쳐 Loki 와 Prometheus 로 보낸다. 와치냥이 매무새를 직접 긁어 가는 수집은 두지 않는다.
+매무새 api 가 OTel SDK 로 로그, 트레이스, 지표를 통합 API 에 보낸다. 통합 API 는 받은 것을 ops DB 에 먼저 쓰고, 그다음 지표는 Prometheus, 로그는 Loki 로 보낸다. 와치냥이 매무새를 직접 긁어 가는 수집은 두지 않는다.
 
 이 계약이 바꾸지 않는 것:
 
 - 보안, 감사 이벤트와 처리하지 못한 예외(`POST /api/v1/events`, 공통 이벤트 형식 1.0)는 [service-ingest.md](service-ingest.md) 그대로다.
 - 경보 이름, Alertmanager 웹훅 형식([alertmanager-webhook.md](alertmanager-webhook.md)), OPS 가 경보 대상과 롤백 대상을 찾는 라벨 `app`, `container`, `pod` 는 그대로다.
-
-표시 `[결정 Dn]` 은 아직 정하지 않은 곳이다. 적힌 값은 초안의 기본값이다. 목록은 끝의 "결정" 에 있다.
 
 ## 주소와 인증
 
@@ -111,7 +109,7 @@
 
 ## 저장 (ops DB)
 
-요청 하나는 기록 수만큼의 행(`inf_telemetry`)이 되고, 로그와 지표는 Alloy 로 넘길 원본 한 행(`inf_telemetry_batch`)도 된다. 두 표 모두 `infra_incident` 스키마에 둔다. `inf_telemetry` 는 `received_at` 날짜(UTC)로 나눈다. `inf_telemetry_batch` 는 넘기면 지우는 대기열이라 나누지 않는다.
+요청 하나는 기록 수만큼의 행(`inf_telemetry`)이 되고, 로그와 지표는 넘길 원본 한 행(`inf_telemetry_batch`)도 된다. 두 표 모두 `infra_incident` 스키마에 둔다. `inf_telemetry` 는 `received_at` 날짜(UTC)로 나눈다. `inf_telemetry_batch` 는 넘기면 지우는 대기열이라 나누지 않는다.
 
 ```sql
 CREATE TABLE infra_incident.inf_telemetry_batch (
@@ -164,18 +162,16 @@ CREATE INDEX ON infra_incident.inf_telemetry ((data->>'trace_id')) WHERE data ? 
 
 - gauge, sum 지표는 `count`, `sum`, `buckets`, `bounds` 대신 `value` 하나를 둔다.
 - 처음엔 받은 span 을 모두 저장한다. 양이 늘면 오류이거나 느린 트레이스는 모두, 나머지는 `trace_id` 로 정한 일부만 저장하도록 바꾼다. SDK 의 표본 비율은 1.0 으로 둔다. SDK 가 표본을 고르면 요청이 끝나기 전에 정해서 오류 트레이스도 같은 비율로 버려진다.
-- `inf_telemetry_batch` 행은 Alloy 로 보내는 데 성공하면 지운다. 실패한 행은 ops-api 가 30초마다 다시 보낸다.
+- `inf_telemetry_batch` 행은 넘기면 지운다("와치냥 안에서 넘기는 모양").
 - `inf_telemetry` 는 날짜별 파티션을 30일 뒤 통째로 지운다. 파티션은 소유자 계정의 CronJob(`python -m app.db partitions`)이 하루 한 번 3일 앞까지 만들고 지난 것을 지운다. 와치냥 웹은 보고서를 만들 때 근거를 웹 DB 에 스냅숏으로 떠 가므로 그보다 길게 둔다. 고치거나 지우는 권한은 파티션 정리 작업만 갖는다.
 
 ## 와치냥 안에서 넘기는 모양
 
-### Alloy
-
-ops-api 는 `inf_telemetry_batch.payload` 를 Alloy OTLP 수신기(`:4318/v1/logs`, `/v1/metrics`, `/v1/traces`)로 보낸다. Tempo 를 두기 전까지 트레이스는 DB 에만 남고 Alloy 로 보내지 않는다.
+ops-api 안의 스레드가 `inf_telemetry_batch` 를 넘기고 지운다. 5xx, 429, 연결 실패는 `tries` 만큼 30초씩 늦춰 20번까지 다시 보내고, 4xx 는 다시 보내도 같아 바로 버린다. 결과는 지표 `ingest_telemetry_forwarded_total{signal, outcome}` 로 센다. Tempo 를 두기 전까지 트레이스는 DB 에만 남는다. Alloy 는 거치지 않는다. Prometheus 가 OTLP 를 직접 받고, Loki 줄은 어차피 ops-api 가 다시 만들어야 해서다.
 
 ### Loki
 
-라벨은 지금과 같다. 줄은 지금 JSON 로그 모양으로 다시 만든다. 그래서 OPS 의 Loki 조회와 사람의 Grafana 검색이 바뀌지 않는다.
+ops-api 가 Loki push API(`/loki/api/v1/push`)로 보낸다. 라벨은 지금과 같다. 줄은 지금 JSON 로그 모양으로 다시 만든다. 그래서 OPS 의 Loki 조회와 사람의 Grafana 검색이 바뀌지 않는다. 매무새 stdout 수집과 함께 도는 동안에는 같은 줄이 두 번 들어가므로 넘기지 않는다(ops-api `OTLP_LOGS_TO_LOKI=false`, DB 에는 남는다). stdout 수집을 끌 때 켠다.
 
 | 라벨 | 값 |
 | --- | --- |
@@ -190,13 +186,13 @@ ops-api 는 `inf_telemetry_batch.payload` 를 Alloy OTLP 수신기(`:4318/v1/log
 
 ### Prometheus
 
-Alloy 가 OTLP 지표를 Prometheus 이름으로 바꿔 보낸다. 점은 밑줄, 단위는 접미사가 된다. 리소스 속성 중 `k8s.namespace.name`, `k8s.container.name`, `k8s.pod.name` 을 라벨 `namespace`, `container`, `pod` 로 올린다. 나머지 리소스 속성은 `target_info` 에 남긴다.
+ops-api 가 Prometheus OTLP 수신기(`/api/v1/otlp/v1/metrics`)로 보낸다. Prometheus 가 이름을 바꾼다. 점은 밑줄, 단위는 접미사가 된다. ops-api 가 리소스 속성 `k8s.namespace.name`, `k8s.container.name`, `k8s.pod.name` 값을 `namespace`, `container`, `pod` 이름으로 더하고, Prometheus 가 이 셋을 라벨로 올린다(`otlp.promoteResourceAttributes`). `job` 은 `service.name`(`maemusae-api`), `instance` 는 `service.instance.id`(Pod 이름)다. 나머지 리소스 속성은 `target_info` 에 남는다.
 
 ```
 http_server_request_duration_seconds_count{job="maemusae-api", namespace="maemusae", container="api", pod="api-7c9d4b-x2k8q", http_route="/orders/{id}", http_response_status_code="500"} 120
 ```
 
-정확한 `job`, `instance` 값과 Prometheus 가 받는 방식(Alloy 의 remote write)은 INFRA 가 구현하며 이 표에 적는다 `[결정 D6]`.
+늦게 다시 보낸 값이 거절되지 않게 Prometheus `tsdb.outOfOrderTimeWindow` 는 2시간이다.
 
 ## 경보와 근거 조회
 
@@ -242,11 +238,6 @@ http_server_request_duration_seconds_count{job="maemusae-api", namespace="maemus
 | D7 | 트레이스 저장소 | DB 에만. Tempo 는 나중 |
 | D8 | 1분 요약을 지우는 시점 | OTLP 지표와 값을 맞춘 뒤 |
 | D9 | 보내는 앱 | 매무새 api 만 |
+| D6 | Prometheus 이름과 받는 방식 | 표준 변환 이름, `job=maemusae-api`, `instance` 는 Pod, `namespace`, `container`, `pod` 승격. Prometheus OTLP 수신기로 직접 보낸다 |
 | D2 | 트레이스 표본과 접근 로그 | 트레이스 100%, 접근 로그는 보내지 않음. 양이 늘면 통합 API 가 오류, 느린 트레이스는 모두, 나머지는 일부만 저장 |
 | D3 | 마스킹 | 매무새가 보내기 전에, 통합 API 가 받은 뒤 같은 규칙으로 한 번 더. 규칙은 보안팀이 확인한다 |
-
-아직 정하지 않은 것:
-
-| 번호 | 정할 것 | 초안 기본값 | 선택지 |
-| --- | --- | --- | --- |
-| D6 | Prometheus 이름과 받는 방식 | Alloy OTLP → Prometheus remote write, 라벨 `namespace`, `container`, `pod` 승격 | INFRA 구현 때 확정 |

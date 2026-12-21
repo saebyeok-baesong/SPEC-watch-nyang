@@ -19,16 +19,15 @@
 
 ## 결정
 
-매무새 api 는 OTel SDK 로 로그, 트레이스, 지표를 OTLP/HTTP 로 통합 API 에 보낸다. 통합 API 는 받은 것을 ops DB(`inf_telemetry_batch`, `inf_telemetry`)에 먼저 쓰고 Alloy 를 거쳐 Loki, Prometheus 로 보낸다. 계약은 [contracts/service-otlp.md](../contracts/service-otlp.md) 에 둔다.
+매무새 api 는 OTel SDK 로 로그, 트레이스, 지표를 OTLP/HTTP 로 통합 API 에 보낸다. 통합 API 는 받은 것을 ops DB(`inf_telemetry_batch`, `inf_telemetry`)에 먼저 쓰고 지표는 Prometheus OTLP 수신기, 로그는 Loki push API 로 보낸다. 계약은 [contracts/service-otlp.md](../contracts/service-otlp.md) 에 둔다.
 
 ```mermaid
 flowchart LR
     API[매무새 api<br/>OTel SDK] -->|OTLP/HTTP| OPS[통합 API]
     API -->|공통 이벤트 POST| OPS
     OPS --> DB[(ops DB<br/>inf_telemetry)]
-    OPS -->|OTLP| AL[Alloy]
-    AL --> LOKI[Loki]
-    AL --> PROM[Prometheus]
+    OPS -->|OTLP 지표| PROM[Prometheus]
+    OPS -->|JSON 줄| LOKI[Loki]
     PROM --> AM[Alertmanager] --> OPS
     DB -->|경보 근거| OPS
     DB -->|읽기 API| WEB[와치냥 웹]
@@ -45,7 +44,7 @@ flowchart LR
 - 자동 계측으로 트레이스와 요청 지표가 나온다. 매무새가 숫자를 손으로 세지 않는다.
 - 로그에 `trace_id` 가 붙어 예외 로그, 요청 경로, 느린 DB 호출을 한 번에 따라간다.
 - DB 에 먼저 쓰므로 Loki, Prometheus 보존 기간과 상관없이 근거가 남는다.
-- Alloy, Grafana 가 OTLP 를 그대로 읽는다. 나중에 Tempo 를 붙여도 매무새 코드는 그대로다.
+- Prometheus 가 OTLP 를 그대로 받는다. 나중에 Tempo 를 붙여도 매무새 코드는 그대로다.
 
 ## 받아들이는 것
 
