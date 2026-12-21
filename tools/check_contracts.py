@@ -10,6 +10,9 @@
 - 통과 예시들은 키 경로가 모두 같아야 한다(고정 형태). 다르면 스키마가 형태를 놓친 것이다
 - fixtures/events/pseudonym-vectors.json 의 가명이 아래 기준 구현과 같아야 한다
 
+장애 통계(contracts/incident-metrics.md):
+- fixtures/incident-metrics/valid/*.json 은 스키마와 metrics_errors 를 통과하고, invalid/*.json 은 둘 중 하나에 걸려야 한다
+
 canonical_json, chain_hash, content_hash, pseudonym_ref 는 기준 구현이다.
 SERVICE, OPS 는 같은 결과를 내는지 이 벡터로 테스트한다.
 """
@@ -17,15 +20,19 @@ import hashlib
 import hmac
 import json
 import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
+from jsonschema.exceptions import best_match
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = ROOT / "contracts/schemas/common-event-1.0.schema.json"
 EVENTS = ROOT / "fixtures/events"
 VECTORS = EVENTS / "canonical-vectors.json"
 PSEUDONYMS = EVENTS / "pseudonym-vectors.json"
+METRICS_SCHEMA = ROOT / "contracts/schemas/incident-metrics.schema.json"
+METRICS = ROOT / "fixtures/incident-metrics"
 
 # 벡터와 예시를 만들 때만 쓰는 공개 키. 실제 키는 각 저장소의 비밀 값이다
 TEST_KEY = "watchnyang-spec-test-key-not-a-secret-v1"
@@ -100,6 +107,55 @@ def build_vectors() -> list[dict]:
     ]
 
 
+def metrics_errors(body: dict) -> list[str]:
+    """스키마로 쓸 수 없는 규칙. 비율은 건수에서 나오고, 구간은 서로 이어져야 한다. 스키마를 통과한 본문만 받는다."""
+    http = body["http"]
+    if http is None:
+        return []
+
+    def span(w: dict) -> tuple[datetime, datetime]:
+        return datetime.fromisoformat(w["start"]), datetime.fromisoformat(w["end"])
+
+    errors = []
+    for w in (http["incident"], http["before"], http["previous_day"], *http["series"]):
+        if w["requests"] and w["server_errors"] > w["requests"]:
+            errors.append(f"{w['start']}: server_errors 가 requests 보다 크다")
+        elif w["requests"] and w["error_rate"] != round(w["server_errors"] / w["requests"], 4):
+            errors.append(f"{w['start']}: error_rate 가 server_errors / requests 와 다르다")
+    start, end = span(http["incident"])
+    day = timedelta(days=1)
+    if not start < end <= start + day:
+        errors.append("incident 는 0보다 길고 24시간을 넘지 않는다")
+    if span(http["before"]) != (start - timedelta(hours=1), start):
+        errors.append("before 는 incident 바로 앞 1시간이다")
+    if span(http["previous_day"]) != (start - day, end - day):
+        errors.append("previous_day 는 incident 의 24시간 전이다")
+    step, at = timedelta(seconds=http["step_sec"]), start - timedelta(hours=1)
+    for w in http["series"]:
+        if span(w) != (at, min(at + step, end)):
+            errors.append(f"series {w['start']}: step_sec 간격으로 이어지지 않는다")
+            break
+        at += step
+    else:
+        if at < end:
+            errors.append("series 가 incident 끝까지 이어지지 않는다")
+    return errors
+
+
+def check_metrics() -> list[str]:
+    validator = Draft202012Validator(_load(METRICS_SCHEMA))
+    failed = []
+    for kind in ("valid", "invalid"):
+        for p in sorted((METRICS / kind).glob("*.json")):
+            body = _load(p)
+            broken = best_match(validator.iter_errors(body))
+            errors = [f"{broken.json_path}: {broken.message}"] if broken else metrics_errors(body)
+            ok = bool(errors) == (kind == "invalid")
+            print(f"{'ok  ' if ok else 'FAIL'} metrics {kind}/{p.name}" + (f": {errors[0][:120]}" if errors else ""))
+            failed += [] if ok else [p.name]
+    return failed
+
+
 def main() -> int:
     if "--vectors" in sys.argv:
         VECTORS.write_text(json.dumps(build_vectors(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -134,6 +190,7 @@ def main() -> int:
         ok = pseudonym_ref(v["key"], v["tenant_id"], v["kind"], v["raw"]) == v["ref"]
         print(f"{'ok  ' if ok else 'FAIL'} pseudo  {v['name']}")
         failed += [] if ok else [v["name"]]
+    failed += check_metrics()
     return 1 if failed else 0
 
 
