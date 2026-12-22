@@ -30,7 +30,7 @@
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://ops-api.watchnyang.svc.cluster.local:8000/otlp` |
 | `OTEL_EXPORTER_OTLP_PROTOCOL` | `http/protobuf` |
 | `OTEL_EXPORTER_OTLP_HEADERS` | `Authorization=Bearer%20<토큰>` |
-| `OTEL_EXPORTER_OTLP_TIMEOUT` | `2000` (밀리초) |
+| `OTEL_EXPORTER_OTLP_TIMEOUT` | `10` (초). Python SDK 는 이 값을 초로 읽고, 재시도까지 합친 시간으로 쓴다 |
 | `OTEL_RESOURCE_ATTRIBUTES` | 아래 "리소스 속성". INFRA `gitops/maemusae` 가 채운다. Pod 이름은 Downward API |
 | `OTEL_LOGS_EXPORTER` | 보안팀이 마스킹을 확인하기 전에는 `none`, 그 뒤 `otlp` |
 | `OTEL_SEMCONV_STABILITY_OPT_IN` | `http`. 새 이름 규칙이다. 없으면 계측이 옛 이름(`http.server.duration` 밀리초, `http.status_code`)을 써서 아래 지표와 경보 식이 맞지 않는다. 매무새는 코드에서 기본값으로 둔다 |
