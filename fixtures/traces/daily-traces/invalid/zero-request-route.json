@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-21",
+  "service": "maemusae-api",
+  "start": "2026-12-20T15:00:00.000Z",
+  "end": "2026-12-21T15:00:00.000Z",
+  "expired": false,
+  "server_spans": 0,
+  "error_spans": 0,
+  "routes": [
+    {
+      "method": "GET",
+      "route": "/x",
+      "requests": 0,
+      "server_errors": 0,
+      "error_rate": 0,
+      "p95_ms": 0,
+      "max_ms": 0
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "incident_id": "a44dd4a906cf",
+  "service": null,
+  "start": "2026-12-21T06:47:30.000Z",
+  "end": "2026-12-21T07:02:30.000Z",
+  "expired": false,
+  "server_spans": 1335,
+  "error_spans": 1,
+  "errors": [],
+  "slowest": []
+}
