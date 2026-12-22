@@ -13,6 +13,9 @@
 장애 통계(contracts/incident-metrics.md):
 - fixtures/incident-metrics/valid/*.json 은 스키마와 metrics_errors 를 통과하고, invalid/*.json 은 둘 중 하나에 걸려야 한다
 
+트레이스 읽기(contracts/traces-read.md):
+- fixtures/traces/<이름>/valid/*.json 은 contracts/schemas/<이름>.schema.json 을 통과하고, invalid/*.json 은 걸려야 한다
+
 canonical_json, chain_hash, content_hash, pseudonym_ref 는 기준 구현이다.
 SERVICE, OPS 는 같은 결과를 내는지 이 벡터로 테스트한다.
 """
@@ -33,6 +36,7 @@ VECTORS = EVENTS / "canonical-vectors.json"
 PSEUDONYMS = EVENTS / "pseudonym-vectors.json"
 METRICS_SCHEMA = ROOT / "contracts/schemas/incident-metrics.schema.json"
 METRICS = ROOT / "fixtures/incident-metrics"
+TRACES = ROOT / "fixtures/traces"  # 폴더 이름 = contracts/schemas/<이름>.schema.json
 
 # 벡터와 예시를 만들 때만 쓰는 공개 키. 실제 키는 각 저장소의 비밀 값이다
 TEST_KEY = "watchnyang-spec-test-key-not-a-secret-v1"
@@ -156,6 +160,19 @@ def check_metrics() -> list[str]:
     return failed
 
 
+def check_traces() -> list[str]:
+    failed = []
+    for folder in sorted(p for p in TRACES.iterdir() if p.is_dir()):
+        validator = Draft202012Validator(_load(ROOT / f"contracts/schemas/{folder.name}.schema.json"))
+        for kind in ("valid", "invalid"):
+            for p in sorted((folder / kind).glob("*.json")):
+                broken = best_match(validator.iter_errors(_load(p)))
+                ok = (broken is not None) == (kind == "invalid")
+                print(f"{'ok  ' if ok else 'FAIL'} traces  {folder.name}/{kind}/{p.name}" + (f": {broken.json_path}: {broken.message[:100]}" if broken else ""))
+                failed += [] if ok else [p.name]
+    return failed
+
+
 def main() -> int:
     if "--vectors" in sys.argv:
         VECTORS.write_text(json.dumps(build_vectors(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -191,6 +208,7 @@ def main() -> int:
         print(f"{'ok  ' if ok else 'FAIL'} pseudo  {v['name']}")
         failed += [] if ok else [v["name"]]
     failed += check_metrics()
+    failed += check_traces()
     return 1 if failed else 0
 
 

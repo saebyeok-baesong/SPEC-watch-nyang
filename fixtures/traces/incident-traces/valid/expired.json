@@ -1,0 +1,11 @@
+{
+  "incident_id": "a44dd4a906cf",
+  "service": "maemusae-api",
+  "start": "2026-11-01T00:00:00.000Z",
+  "end": "2026-11-01T00:20:00.000Z",
+  "expired": true,
+  "server_spans": 0,
+  "error_spans": 0,
+  "errors": [],
+  "slowest": []
+}

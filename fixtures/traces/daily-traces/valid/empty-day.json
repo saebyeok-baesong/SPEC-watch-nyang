@@ -1,0 +1,10 @@
+{
+  "date": "2026-12-25",
+  "service": "maemusae-api",
+  "start": "2026-12-24T15:00:00.000Z",
+  "end": "2026-12-25T15:00:00.000Z",
+  "expired": false,
+  "server_spans": 0,
+  "error_spans": 0,
+  "routes": []
+}

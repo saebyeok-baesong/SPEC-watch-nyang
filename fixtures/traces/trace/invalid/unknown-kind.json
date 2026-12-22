@@ -1,0 +1,20 @@
+{
+  "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "spans": [
+    {
+      "span_id": "00f067aa0ba902b7",
+      "parent_span_id": null,
+      "service": "maemusae-api",
+      "name": "x",
+      "kind": "SERVER",
+      "scope": "s",
+      "start": "2026-12-21T06:58:12.345Z",
+      "end": "2026-12-21T06:58:13.157Z",
+      "duration_ms": 1,
+      "status": "unset",
+      "status_message": null,
+      "attrs": {},
+      "events": []
+    }
+  ]
+}
