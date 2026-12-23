@@ -1,6 +1,6 @@
 # 이벤트와 로그 줄 읽기 → 와치냥 웹
 
-- 상태: 초안. `GET /api/v1/logs` 는 보안팀이 웹에 보여 줘도 된다고 확인하기 전까지 열지 않는다
+- 상태: 초안. 보안팀은 2026-12-23 두 주소를 웹에 열어도 된다고 확인했다
 - 보내는 쪽: OPS ops-api(통합 API)
 - 받는 쪽: SERVICE-watch-nyang 의 로그 화면, 보고서 근거
 - 기준 파일: 스키마 [`events-page`](schemas/events-page.schema.json), [`logs-page`](schemas/logs-page.schema.json), 예시 [`fixtures/reads`](../fixtures/reads)
@@ -11,7 +11,7 @@
 | 주소 | 원본 | 여는 때 |
 | --- | --- | --- |
 | `GET /api/v1/events` | `sec_event`, `inf_service_event` | 이 계약을 합의하고 OPS 가 구현하면 |
-| `GET /api/v1/logs` | `inf_telemetry` 의 `type = 'log'` | 아래 "로그 줄을 여는 순서"를 마치면. 그 전에는 주소가 없어 404 다 |
+| `GET /api/v1/logs` | `inf_telemetry` 의 `type = 'log'` | 위와 같다 |
 
 ## 공통 규칙
 
@@ -70,6 +70,8 @@
 
 매무새 api 가 OTLP 로 보낸 로그 줄이다. 매무새 web 로그, Pod 로그, 와치냥 자신의 로그는 여기 없다.
 
+매무새는 접근 로그(`app.access`)와 감사 로그(`app.audit`)를 OTLP 로 보내지 않는다(SERVICE-maemusae `backend/app/core/telemetry.py` 의 `_NOT_SENT`). 요청 기록은 트레이스로, 감사 기록은 `/events` 로 본다. 그래서 문제가 없는 시간에는 로그 줄이 없는 것이 보통이다.
+
 | 조건 | 규칙 |
 | --- | --- |
 | `start`, `end` | 구간은 24시간까지 |
@@ -97,7 +99,7 @@
 | --- | --- |
 | `log_id` | 로그 줄 번호. 보고서 근거에 적는 값이다. 문자열로 다룬다 |
 | `severity` | 매무새의 OTel SDK 가 보낸 `severityText` 그대로. SDK 가 Python 의 `WARNING` 을 `WARN` 으로 바꾼다 |
-| `logger` | 로거 이름(OTLP scope). `app.error`, `app.access` 등 |
+| `logger` | 로거 이름(OTLP scope). `app.error` 등 |
 | `body` | 마스킹을 거친 메시지. 메시지가 없으면 `null` |
 | `request_id`, `trace_id`, `span_id` | 없으면 `null` |
 | `attrs` | 나머지 로그 속성. `request_id` 는 위로 올리고 뺀다. `client.address`, `user_agent.original` 도 뺀다 |
@@ -105,18 +107,15 @@
 
 `total` 은 주지 않는다. 로그 줄은 많아서 부를 때마다 세지 않는다.
 
-### 로그 줄을 여는 순서
+### 가려지지 않는 값
 
-로그 줄은 2026-12-22 부터 DB 에 저장한다(INFRA #136). 그때 보안팀이 확인한 것은 저장이다. 웹 사용자에게 보여 주는 것은 따로 확인한다.
-
-INFRA #136 에 적힌, 가드레일 `fast` 가 가리지 않는 값은 다음과 같다.
+`body`, `exception.message`, `exception.stacktrace` 에는 가드레일 `fast` 가 가리지 않는 값이 남을 수 있다(INFRA #136).
 
 - 이름, 주소, IP
 - `{"password": "값"}` 모양의 비밀번호, 앞에 Bearer 가 없는 JWT, 쿠키
 - `-` 없는 주민등록번호와 카드번호
 
-1. 보안팀이 위 값이 남을 수 있는 `body`, `exception.message`, `exception.stacktrace` 를 웹에 줘도 되는지 정한다. 더 가리거나 빼야 하면 이 계약에 적는다.
-2. OPS 가 정한 대로 가리고 주소를 연다.
+웹 서버는 로그 화면을 볼 수 있는 사용자를 제한한다.
 
 ## 받는 쪽 규칙
 
