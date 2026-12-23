@@ -19,6 +19,9 @@
 이벤트와 로그 줄 읽기(contracts/events-logs-read.md):
 - fixtures/reads/<이름>/ 을 트레이스와 같은 방법으로 검사한다. 이벤트는 공통 이벤트 형식 1.0 도 지켜야 한다
 
+HTTP 지표 요약(contracts/metrics-summary.md):
+- fixtures/reads/metrics-summary/ 를 위와 같은 방법으로 검사한다
+
 canonical_json, chain_hash, content_hash, pseudonym_ref 는 기준 구현이다.
 SERVICE, OPS 는 같은 결과를 내는지 이 벡터로 테스트한다.
 """

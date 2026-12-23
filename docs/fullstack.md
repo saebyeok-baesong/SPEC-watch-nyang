@@ -7,7 +7,7 @@
 ## 레포에 있는 것
 
 - [SERVICE-watch-nyang](https://github.com/saebyeok-baesong/SERVICE-watch-nyang): 와치냥 웹
-- [장애 통계 계약](../contracts/incident-metrics.md) (초안), [트레이스 읽기 계약](../contracts/traces-read.md) (초안), [이벤트와 로그 줄 읽기 계약](../contracts/events-logs-read.md) (초안)
+- [장애 통계 계약](../contracts/incident-metrics.md) (초안), [트레이스 읽기 계약](../contracts/traces-read.md) (초안), [이벤트와 로그 줄 읽기 계약](../contracts/events-logs-read.md) (초안), [HTTP 지표 요약 계약](../contracts/metrics-summary.md) (초안)
 
 ## 추후 업데이트
 
