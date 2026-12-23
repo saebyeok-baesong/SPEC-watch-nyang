@@ -41,7 +41,7 @@
 | `service` | `maemusae-api`, `external`, `watchnyang-ops-api` 등. 여러 번 쓸 수 있다. 모르는 이름이면 빈 목록이다 |
 | `level` | `DEBUG`, `INFO`, `WARN`, `ERROR`, `FATAL`. 여러 번 쓸 수 있다 |
 | `event_name` | 이름이 똑같은 것 |
-| `incident_id` | `INC-YYYYMMDD-NNN`(보안 사건) 또는 `INF-YYYYMMDD-NNN`(인프라 장애). 번호 규칙은 [공통 이벤트 형식](common-event-format.md)과 같다. `GET /api/v1/incidents` 의 `incident_id`(16진수)가 아니라 `display_id` 다 |
+| `incident_id` | `INF-YYYYMMDD-NNN`(인프라 장애) 또는 `SEC-YYYYMMDD-NNN`(보안 사건). 번호 규칙은 [공통 이벤트 형식](common-event-format.md)과 같다. `GET /api/v1/incidents` 의 `incident_id`(16진수)가 아니라 `display_id` 다 |
 
 ```json
 {
@@ -51,7 +51,7 @@
   "events": [
     {
       "received_at": "2026-12-22T04:50:31.120Z",
-      "incident_ids": ["INC-20261222-001"],
+      "incident_ids": ["SEC-20261222-001"],
       "event": {"schema_version": "1.0", "event_id": "3b0c2f6e-1d4a-4c8e-9a51-6f2e7d9b0c14", "...": "공통 이벤트 형식 1.0 전체"}
     }
   ],

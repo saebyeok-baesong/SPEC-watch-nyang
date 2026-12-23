@@ -6,7 +6,7 @@
     {
       "received_at": "2026-11-30T05:12:31.004Z",
       "incident_ids": [
-        "INC-20261130-001"
+        "SEC-20261130-001"
       ],
       "event": {
         "schema_version": "1.0",
