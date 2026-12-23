@@ -80,6 +80,7 @@
 - [장애 통계 → 와치냥 웹](contracts/incident-metrics.md) (초안)
 - [트레이스 읽기 → 와치냥 웹](contracts/traces-read.md) (초안)
 - [이벤트와 로그 줄 읽기 → 와치냥 웹](contracts/events-logs-read.md) (초안)
+- [HTTP 지표 요약 → 와치냥 웹](contracts/metrics-summary.md) (초안)
 - [매무새 로그와 지표 → 와치냥](contracts/log-shipping.md)
 - [보안, 인프라 공통 이벤트 형식 1.0](contracts/common-event-format.md)
 - [매무새 이벤트 → 통합 API](contracts/service-ingest.md)
