@@ -1,13 +1,13 @@
 # 풀스택 산출물
 
-문서 버전 v1.0
+문서 버전 v1.1
 
 대시보드, 로그 목록·상세, 보고서 생성, 검토·승인·전달 화면과 API를 맡습니다.
 
 ## 레포에 있는 것
 
 - [SERVICE-watch-nyang](https://github.com/saebyeok-baesong/SERVICE-watch-nyang): 와치냥 웹
-- [장애 통계 계약](../contracts/incident-metrics.md) (초안), [트레이스 읽기 계약](../contracts/traces-read.md) (초안)
+- [장애 통계 계약](../contracts/incident-metrics.md) (초안), [트레이스 읽기 계약](../contracts/traces-read.md) (초안), [이벤트와 로그 줄 읽기 계약](../contracts/events-logs-read.md) (초안)
 
 ## 추후 업데이트
 
@@ -23,4 +23,5 @@
 
 | 버전 | 날짜 | 구분 | 내용 |
 | --- | --- | --- | --- |
+| 1.1 | 2026-12-23 | 보완 | 이벤트와 로그 줄 읽기 계약 링크 추가 |
 | 1.0 | 2026-12-23 | 보완 | 최초 작성 |

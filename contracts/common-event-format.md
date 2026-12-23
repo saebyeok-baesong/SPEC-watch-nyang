@@ -35,7 +35,7 @@ event_name              점으로 나눈 소문자 (64)
 level                   DEBUG | INFO | WARN | ERROR | FATAL
 outcome                 success | failure | unknown
 request_id              문자열? (64)
-incident_id             INC-YYYYMMDD-NNN? | INF-YYYYMMDD-NNN?
+incident_id             INF-YYYYMMDD-NNN? | SEC-YYYYMMDD-NNN?
 actor
   ref                   가명?                           시스템이 낸 이벤트는 null
 error
@@ -105,7 +105,7 @@ privacy
 | 돈 | 실수(float) 금지. 백만분의 1달러 정수(`usd_micros`)로 넣는다. $0.031 은 `31000` |
 | 배열 | `privacy.methods` 하나뿐이다. 다른 곳에는 배열을 두지 않는다 |
 | 정해진 값 | `level`, `outcome`, `category`, `source`, `environment`, `alert.severity`, `alert.status`, `action.type` 은 위 목록 밖의 값을 거절 |
-| 사건 번호 | `INF-YYYYMMDD-NNN`(인프라 장애), `INC-YYYYMMDD-NNN`(보안 사건). 날짜는 한국 날짜, `NNN` 은 그날의 순번으로 `001` 부터 세 자리로 채운다. 하루 999건까지다. 자리 수가 같아 문자열 정렬이 곧 시간 순서다. 이 규칙 전에 만든 두 자리 번호(`INF-20261213-01`)는 바꾸지 않는다. 감사 로그 해시 체인에 들어가 있기 때문이다. 스키마는 두 자리와 세 자리를 모두 받는다 |
+| 사건 번호 | `INF-YYYYMMDD-NNN`(인프라 장애), `SEC-YYYYMMDD-NNN`(보안 사건). `INC-` 는 쓰지 않는다. 와치냥 웹은 인프라 장애, 통합 API 는 보안 사건에 써서 뜻이 달랐다. 날짜는 한국 날짜, `NNN` 은 그날의 순번으로 `001` 부터 세 자리로 채운다. 하루 999건까지다. 자리 수가 같아 문자열 정렬이 곧 시간 순서다. 이 규칙 전에 만든 두 자리 번호(`INF-20261213-01`)는 바꾸지 않는다. 감사 로그 해시 체인에 들어가 있기 때문이다. 스키마는 두 자리와 세 자리를 모두 받는다 |
 
 ## 크기
 
