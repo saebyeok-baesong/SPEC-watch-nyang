@@ -137,6 +137,6 @@
 
 ## 이번에 넣지 않는 것
 
-- 로그. 매무새 OTLP 로그는 보안팀 확인 전이라 받지 않는다. 켜면 `GET /api/v1/incidents/{incident_id}/logs` 를 이 문서에 더한다.
+- 로그. 시간 구간으로 읽는 `GET /api/v1/logs` 를 [events-logs-read.md](events-logs-read.md) 에서 정한다. 보안팀이 마스킹을 확인한 뒤 연다.
 - 지표 원본. 5xx 비율은 incident-metrics.md 로 읽는다.
 - 트레이스 검색(경로, 시간 범위, 응답 코드로 찾기). 쓰임이 정해지면 더한다.

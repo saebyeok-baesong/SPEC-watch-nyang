@@ -1,0 +1,21 @@
+{
+  "service": "maemusae-api",
+  "start": "2026-12-22T04:00:00.000Z",
+  "end": "2026-12-22T05:00:00.000Z",
+  "expired": false,
+  "logs": [
+    {
+      "log_id": "184467",
+      "time": "2026-12-22T04:12:30.120Z",
+      "severity": "INFO",
+      "logger": "uvicorn.error",
+      "container": "api",
+      "body": "Application startup complete.",
+      "request_id": null,
+      "trace_id": null,
+      "span_id": null,
+      "attrs": {}
+    }
+  ],
+  "next_cursor": null
+}

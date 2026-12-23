@@ -16,6 +16,9 @@
 트레이스 읽기(contracts/traces-read.md):
 - fixtures/traces/<이름>/valid/*.json 은 contracts/schemas/<이름>.schema.json 을 통과하고, invalid/*.json 은 걸려야 한다
 
+이벤트와 로그 줄 읽기(contracts/events-logs-read.md):
+- fixtures/reads/<이름>/ 을 트레이스와 같은 방법으로 검사한다. 이벤트는 공통 이벤트 형식 1.0 도 지켜야 한다
+
 canonical_json, chain_hash, content_hash, pseudonym_ref 는 기준 구현이다.
 SERVICE, OPS 는 같은 결과를 내는지 이 벡터로 테스트한다.
 """
@@ -28,6 +31,7 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import best_match
+from referencing import Registry, Resource
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = ROOT / "contracts/schemas/common-event-1.0.schema.json"
@@ -36,7 +40,8 @@ VECTORS = EVENTS / "canonical-vectors.json"
 PSEUDONYMS = EVENTS / "pseudonym-vectors.json"
 METRICS_SCHEMA = ROOT / "contracts/schemas/incident-metrics.schema.json"
 METRICS = ROOT / "fixtures/incident-metrics"
-TRACES = ROOT / "fixtures/traces"  # 폴더 이름 = contracts/schemas/<이름>.schema.json
+READS = ROOT / "fixtures/reads"
+TRACES = ROOT / "fixtures/traces"  # 두 곳 모두 폴더 이름 = contracts/schemas/<이름>.schema.json
 
 # 벡터와 예시를 만들 때만 쓰는 공개 키. 실제 키는 각 저장소의 비밀 값이다
 TEST_KEY = "watchnyang-spec-test-key-not-a-secret-v1"
@@ -160,15 +165,16 @@ def check_metrics() -> list[str]:
     return failed
 
 
-def check_traces() -> list[str]:
+def check_folders(root: Path) -> list[str]:
     failed = []
-    for folder in sorted(p for p in TRACES.iterdir() if p.is_dir()):
-        validator = Draft202012Validator(_load(ROOT / f"contracts/schemas/{folder.name}.schema.json"))
+    registry = Resource.from_contents(_load(SCHEMA)) @ Registry()
+    for folder in sorted(p for p in root.iterdir() if p.is_dir()):
+        validator = Draft202012Validator(_load(ROOT / f"contracts/schemas/{folder.name}.schema.json"), registry=registry)
         for kind in ("valid", "invalid"):
             for p in sorted((folder / kind).glob("*.json")):
                 broken = best_match(validator.iter_errors(_load(p)))
                 ok = (broken is not None) == (kind == "invalid")
-                print(f"{'ok  ' if ok else 'FAIL'} traces  {folder.name}/{kind}/{p.name}" + (f": {broken.json_path}: {broken.message[:100]}" if broken else ""))
+                print(f"{'ok  ' if ok else 'FAIL'} {root.name:<7} {folder.name}/{kind}/{p.name}" + (f": {broken.json_path}: {broken.message[:100]}" if broken else ""))
                 failed += [] if ok else [p.name]
     return failed
 
@@ -208,7 +214,8 @@ def main() -> int:
         print(f"{'ok  ' if ok else 'FAIL'} pseudo  {v['name']}")
         failed += [] if ok else [v["name"]]
     failed += check_metrics()
-    failed += check_traces()
+    failed += check_folders(TRACES)
+    failed += check_folders(READS)
     return 1 if failed else 0
 
 
