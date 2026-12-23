@@ -1,4 +1,47 @@
-# SPEC-watch-nyang
+# Watch냥 문서 모음 (SPEC)
+
+**밤새 지켜보고, 아침에 보고서 한 장으로 말합니다.**
+
+보안·장애 로그를 모아 보고서 초안을 만들고, 사람이 검토·승인한 뒤 전달하는 서비스 Watch냥의 공통 기준 문서를 한곳에 모았습니다. 풀스택·인프라·보안 세 팀이 함께 보는 레포입니다.
+
+> 문서 버전 v1.0 · 최종 수정 2026-12-23
+
+## 보고서 한 편이 전달되기까지
+
+| 01 로그 수집 | 02 초안 작성 | 03 검토와 승인 | 04 전달 |
+| --- | --- | --- | --- |
+| 서비스와 보안 도구가 남긴 로그·장애 알림을 통합 API로 모아 저장합니다. | AI가 전날 로그를 요약하고, 문장마다 원본 로그 ID나 장애 번호를 근거로 붙입니다. | 담당자가 근거를 확인해 수정하고, 승인자가 승인하거나 반려합니다. 원문은 권한과 조회 기록이 있을 때만 봅니다. | 승인된 보고서만 정해진 수신자에게 전달합니다. 자동 전달은 없습니다. |
+
+보고서는 두 종류입니다. 하루 한 번 종합하는 **일일 종합 보고서**와, 장애가 났을 때 발행하는 **긴급 장애 조치 보고서**입니다. 와치냥은 분석·추천·알림까지만 하고, 코드 수정과 롤백은 사람이 합니다. 자세한 흐름은 [docs/report-flow.md](docs/report-flow.md)에 있습니다.
+
+## 문서 찾기
+
+| 궁금한 내용 | 기준 문서 |
+| --- | --- |
+| 레포가 왜 나뉘었고 누가 맡나요? | [0001 레포 구조](adr/0001-repo-structure.md) · 아래 레포 표 |
+| 로그는 어떤 형식으로 보내나요? | [공통 이벤트 형식 1.0](contracts/common-event-format.md) · [log-shipping](contracts/log-shipping.md) · [OTLP](contracts/service-otlp.md) |
+| 매무새 이벤트는 어디로 보내나요? | [service-ingest](contracts/service-ingest.md) · [0006](adr/0006-service-events-to-ingest-api.md) |
+| 장애 알림은 어떻게 받나요? | [alertmanager-webhook](contracts/alertmanager-webhook.md) · [장애 통계](contracts/incident-metrics.md) |
+| 배포 이미지와 롤백은 어떻게 다루나요? | [images-yaml](contracts/images-yaml.md) · [0003 이미지 PR 자동 병합](adr/0003-image-pr-automerge.md) |
+| 보안 스캔 결과는 어디로 올리나요? | [security-scan-upload](contracts/security-scan-upload.md) |
+| 테스트용 예시 데이터는? | [fixtures/](fixtures/) |
+| 문서는 어떻게 관리하나요? | [docs/document-management.md](docs/document-management.md) |
+
+## 분야별 산출물
+
+| [풀스택](docs/fullstack.md) | [인프라](docs/infra.md) | [보안](docs/security.md) |
+| :---: | :---: | :---: |
+| 대시보드, 로그 목록·상세, 보고서 검토·승인·전달 | 로그 수집, 장애 분석·알림, 배포·운영 | 로그 형식, 마스킹, 공격 검증 |
+
+기획서, 요구사항, 와이어프레임, 회의록, 중간발표 자료는 아직 이 저장소에 없습니다. 각 분야 문서에 "추후 업데이트"로 표시했습니다.
+
+## 개발과 협업
+
+- 코드는 아래 레포에서 개발하고, 세 팀에 영향이 있는 결정은 이 레포 `adr/`에 번호를 붙여 남깁니다.
+- 계약 검사: `python tools/check_contracts.py` (CI `contracts.yml`이 같은 명령을 돕니다)
+- API 키, 토큰, 비밀번호, 실제 로그 원문은 문서와 커밋에 넣지 않습니다.
+
+## 레포와 폴더
 
 새벽배송 팀의 공용 문서 레포입니다. 코드는 아래 다섯 레포에서 개발하고, 이 레포에는 세 팀(풀스택, 인프라, 보안)이 함께 보는 기준 자료를 둡니다.
 
@@ -42,3 +85,22 @@
 - [매무새 로그, 트레이스, 지표 → 통합 API (OTLP)](contracts/service-otlp.md) (초안)
 - [이미지 정의 파일 `images.yaml`](contracts/images-yaml.md)
 - [보안 스캔 결과 S3 업로드](contracts/security-scan-upload.md)
+
+<details>
+<summary><strong>문서 관리 기준</strong></summary>
+
+- 모든 문서 맨 위에 문서 버전을, 맨 아래에 변경 이력 표(날짜, 수정·보완·변경 구분, 계기)를 둡니다. 고칠 때마다 버전을 올립니다.
+- 확정되지 않은 내용은 지어내지 않고 "추후 업데이트" 또는 "(제안)", "(초안)"으로 표시합니다.
+- 결정을 바꿀 때는 기존 ADR을 지우지 않고 새 ADR로 대체합니다.
+- 자세한 내용은 [docs/document-management.md](docs/document-management.md)를 보세요.
+
+</details>
+
+<details>
+<summary><strong>README 변경 이력 · v1.0</strong></summary>
+
+| 버전 | 날짜 | 구분 | 변경 내용 |
+| --- | --- | --- | --- |
+| 1.0 | 2026-12-23 | 보완 | 보고서 흐름, 문서 찾기 표, 분야별 산출물, 문서 관리 기준을 첫 화면에 추가. 기존 레포·결정·계약 목록은 유지 |
+
+</details>
