@@ -4,7 +4,7 @@
 
 소스 코드, 로컬 실행, 역할별 사용 방법 및 검증 절차
 
-[서비스 요구사항 정의서](./01_서비스_요구사항_정의서.md) · [API 명세서](./03_API_명세서.md)
+[서비스 요구사항 정의서](./01-service-requirements.md) · [API 명세서](./03-api-specification.md)
 
 ## 1. 저장소 정보
 
@@ -204,7 +204,7 @@ curl -sS http://localhost:8000/health/ready
 
 | 항목 | 연계 기준 |
 | --- | --- |
-| API 명세서 | [Swagger UI](http://localhost:8000/docs) · [OpenAPI JSON](http://localhost:8000/openapi.json) · [API 명세서](./03_API_명세서.md) |
+| API 명세서 | [Swagger UI](http://localhost:8000/docs) · [OpenAPI JSON](http://localhost:8000/openapi.json) · [API 명세서](./03-api-specification.md) |
 | 포트 · 상태 확인 | 웹 3000 · API 8000 · DB 5432 / 생존 `/health` · 준비 `/health/ready` |
 | 테스트 계정 · 자료 | 5절의 계정 발급 방법을 따른다. 합성 입력 예시는 `backend/tests/features/`에서 확인한다. 이관 도구는 `backend/local_demo/transfer_demo.py`다. |
 | 일일 작업 | 운영 전용 워커가 KST 08:30에 전날분을 읽는다. 먼저 서비스 DB에 로그가 있어야 한다. --once는 외부 예약용, --watch는 상시 대기용이다. |
