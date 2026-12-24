@@ -8,6 +8,15 @@
 
 Alertmanager webhook payload `version: "4"`를 그대로 받습니다. 예시는 [fixtures/alertmanager](../fixtures/alertmanager)에 있습니다.
 
+## 주소
+
+| 주소 | 보내는 경보 | OPS가 하는 일 |
+| --- | --- | --- |
+| `POST /api/v1/alerts/alertmanager` | 매무새 장애 경보 5종 | 장애로 접수하고 분석합니다 |
+| `POST /api/v1/alerts/history` | Alertmanager가 Discord로 보내는 모든 경보 | `inf_alert`에 이력만 남깁니다. 성공하면 204 |
+
+두 주소의 본문 형식과 Bearer 토큰은 같습니다. 이력은 `fingerprint`와 `startsAt`이 같으면 한 건이고, `resolved`가 오면 해소 시각을 채웁니다.
+
 ## 모든 경보 규칙이 붙여야 하는 라벨
 
 | 라벨 | 값 | OPS가 쓰는 곳 |
