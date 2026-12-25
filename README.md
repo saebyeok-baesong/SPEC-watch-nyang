@@ -41,6 +41,11 @@
 2. [서비스 코드 저장소 안내서](deliverables/fullstack/02-repository-guide.md) — GitHub 저장소 주소, 환경 설정, 실행 및 테스트 방법
 3. [API 명세서](deliverables/fullstack/03-api-specification.md) — 엔드포인트별 요청·응답 예시, 권한 조건, 보고서 상태 전이와 오류 코드
 
+### 인프라 최종 산출물
+
+1. [AI 서비스 통합 관측 대시보드](deliverables/infra/01-observability-dashboard.md) — 관측 지표와 알림 17종, 대시보드 화면, 부하 시험과 알림 검증 결과
+2. [운영 및 장애 대응 보고서](deliverables/infra/02-operations-incident-report.md) — 배포·운영 절차, 장애 재현과 원인 분석, 승인형 롤백, 개선 결과와 한계
+
 ## 개발과 협업
 
 - 코드는 아래 레포에서 개발하고, 세 팀에 영향이 있는 결정은 이 레포 `adr/`에 번호를 붙여 남깁니다.
@@ -105,10 +110,11 @@
 </details>
 
 <details>
-<summary><strong>README 변경 이력 · v1.1</strong></summary>
+<summary><strong>README 변경 이력 · v1.2</strong></summary>
 
 | 버전 | 날짜 | 구분 | 변경 내용 |
 | --- | --- | --- | --- |
+| 1.2 | 2026-12-25 | 보완 | 인프라 최종 산출물 2종의 링크를 추가했다. |
 | 1.1 | 2026-12-24 | 보완 | 메인 README에서 풀스택 최종 산출물 3종을 바로 열 수 있도록 링크를 추가하고 요구사항 정의서의 등록 여부를 바로잡았다. |
 | 1.0 | 2026-12-23 | 보완 | 보고서 흐름, 문서 찾기 표, 분야별 산출물, 문서 관리 기준을 첫 화면에 추가. 기존 레포·결정·계약 목록은 유지 |
 
