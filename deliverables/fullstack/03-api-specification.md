@@ -1,6 +1,6 @@
 # 와치냥 API 명세서
 
-**문서 버전 v1.1** · 2026-12-25 · TEAM 1 새벽배송 · 풀스택 · [`main` 기준 커밋 `62db679`](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/commit/62db679bc01b263890bde9b0e37386c8435546c5)
+**문서 버전 v1.2** · 2026-12-25 · TEAM 1 새벽배송 · 풀스택 · [`main` 기준 커밋 `ff3a6f8`](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/commit/ff3a6f8fe48f2633a1b74c1fec8789a2349f7b4a)
 
 운영 지표와 로그 조회부터 AI 초안 생성, 검토와 결재, 승인본 PDF 다운로드까지의 요청과 응답을 다룬다.
 
@@ -14,9 +14,9 @@
 | Base URL | [http://localhost:8000](http://localhost:8000) · 표에는 `/api`를 포함한 전체 경로를 기재했다. |
 | 인증 방식 | 사용자 요청은 JWT Bearer, 세션 갱신은 HttpOnly 쿠키, OPS 알림은 서명으로 확인한다. |
 | 명세서 링크 | [제출용 OpenAPI JSON](./assets/openapi.json) · [로컬 Swagger UI](http://localhost:8000/docs) |
-| 문서 버전 | v1.1 · 2026-12-25 · SERVICE `62db679` · OpenAPI 3.1.0 |
+| 문서 버전 | v1.2 · 2026-12-25 · SERVICE `ff3a6f8` · OpenAPI 3.1.0 |
 
-[Swagger UI](http://localhost:8000/docs) · [OpenAPI JSON](http://localhost:8000/openapi.json) · [API 라우터](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/blob/62db679bc01b263890bde9b0e37386c8435546c5/backend/app/api.py) · [인증과 오류 처리](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/blob/62db679bc01b263890bde9b0e37386c8435546c5/backend/app/core/exceptions.py)
+[Swagger UI](http://localhost:8000/docs) · [OpenAPI JSON](http://localhost:8000/openapi.json) · [API 라우터](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/blob/ff3a6f8fe48f2633a1b74c1fec8789a2349f7b4a/backend/app/api.py) · [인증과 오류 처리](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/blob/ff3a6f8fe48f2633a1b74c1fec8789a2349f7b4a/backend/app/core/exceptions.py)
 
 직접 호출할 때는 기본 포트 8000을 사용한다. 웹 브라우저는 `/api` 요청을 전체 컨테이너 실행 시 Nginx(8080), 로컬 개발 시 Next.js(3000)를 통해 전달한다. `/health`와 `/health/ready`는 백엔드에서 직접 확인한다.
 
@@ -221,6 +221,32 @@ Authorization: Bearer <ACCESS_TOKEN>
 | 로그 | `area`는 `all`, `infrastructure`, `security` 중 하나다. `q`, `level`, `incident`로 검색한다. 기간은 `start_date`와 `end_date`를 함께 보내며 시작일이 종료일보다 늦으면 422다. `page`는 1~10,000이며 페이지당 25건이다. |
 | 응답 구분 | 사건 현황은 `open_incidents`와 `completed_incidents`, 로그는 items, incidents, total, `page_size`를 반환한다. 영역을 벗어난 조회는 403이다. |
 
+#### 수집 결과 확인 · GET /api/watch/dashboard?collection_overview=true
+
+로그인한 계정으로 조회한다. `target_date`는 한국 시각 기준 전날, `basis_date`는 집계가 완료된 가장 최근 기준일이다. 완료 이력이 없으면 `basis_date`는 `null`이다. 아래 예시는 설명용 가상 응답이다.
+
+```json
+{
+  "basis_date": "2026-12-24",
+  "target_date": "2026-12-24",
+  "status": "complete",
+  "collections": [
+    {"target": "infrastructure", "status": "complete", "count": 0, "last_received_at": null},
+    {"target": "security", "status": "complete", "count": 0, "last_received_at": null},
+    {"target": "security_incident", "status": "complete", "count": 0, "last_received_at": null}
+  ]
+}
+```
+
+| 수집 개요 `status` | 응답 해석 | 화면과 후속 처리 |
+| --- | --- | --- |
+| `scheduled` · `waiting` · `running` | 각각 08:30 전, 조회 대기, 수집 중이다. `collections`는 빈 배열이다. | 완료 전에는 이전 기준일과 대상일을 구분한다. |
+| `complete` | 대상일 집계가 완료됐다. 보안·인프라의 `count: 0`도 유효하다. | 조회 완료로 표시한다. 초안 생성은 보고서 목록에서 별도로 확인한다. |
+| `check` | 영역별 집계가 불충분하거나 수집 완료를 확인할 수 없다. | 확인 필요로 표시한다. 개별 행이 `check`이면 건수가 0이어도 정상 0건으로 판단하지 않는다. |
+| `failed` | 수집이 실패했다. `collections`는 빈 배열이고 이전 완료 기준일이 유지될 수 있다. | 조회 실패로 표시한다. 비어 있는 배열을 0건으로 변환하지 않는다. |
+
+수집이 실패해도 개요 조회 자체가 성공하면 HTTP 200과 `status: failed`를 반환한다. 개요 자체를 읽지 못한 DB 장애는 HTTP 503이다. 각 행의 `count: null`은 건수 미확인, `last_received_at: null`은 마지막 수신 시각이 없음을 뜻한다. `security_incident`는 별도 보안 사건 수다. 보고서 생성에 필요한 이벤트 두 영역은 `infrastructure`와 `security`다.
+
 #### 사건 상세 응답 발췌 · HTTP 200
 
 ```json
@@ -233,7 +259,9 @@ Authorization: Bearer <ACCESS_TOKEN>
 
 기존 보고서가 없으면 `report=null`이다. 이미 생성됐다면 열람 가능 여부에 따라 `{"report_no":"…"}` 또는 `{"report_no":null}`을 반환한다. `blocked_reason`은 생성할 수 없는 이유를 나타낸다. 보고서 생성 전 작성자에게는 본인이 요청한 최근 시도의 `analysis` 정보가 있을 수 있다.
 
-### 3-2. 긴급 최종보 000판 생성
+### 3-2. 보고서 000판 생성
+
+#### 긴급 최종보 · 작성자 요청
 
 해당 영역 조회 권한과 작성 권한을 함께 확인한다. 사건은 resolved 또는 closed여야 한다. 같은 서비스의 복구 근거에 성공 결과가 있고, 발생 시각이 사건 복구 시각과 일치해야 한다. 요청 본문은 없다.
 
@@ -254,9 +282,22 @@ Authorization: Bearer <ACCESS_TOKEN>
 
 **재시도** 시 `?retry_only=true`를 붙이면 최초 입력을 다시 사용한다. 저장 입력이 없거나 조회 환경·복구 근거가 달라지면 409를 반환한다. 보고서가 이미 있고 열람 권한이 있으면 재시도 요청에도 `existing`을 반환한다.
 
-**일일 보고서**는 별도 워커가 생성하며 생성용 HTTP 경로는 없다. 운영 데이터와 OPS 조회 토큰을 함께 쓰는 경우 00:10 KST에 전날 HTTP 지표를 저장한다. 08:30 KST에 보고서 워커가 해당 지표를 확인하고, 전날 발생해 당일 08:30까지 원본 시스템이 수신한 이벤트를 `wn_log`에 추가한다. 최초 수집 때 지표가 없으면 `OPS_DAILY_METRICS_MISSING`으로 실패한다. 이는 워커의 내부 오류다.
+#### 일일 종합 보고서 · 예약 작업
 
-시범 데이터이거나 토큰을 설정하지 않은 경우에는 이미 저장된 로그를 사용한다. 보안·인프라 입력과 수집 상태를 확인한 뒤 분석 입력을 고정한다. 일일 작업은 같은 입력으로 1분 간격, 최대 3회까지 분석을 시도한다. 로그 근거는 `L`, 사용 가능한 OPS 집계 지표는 `M`으로 시작하는 참조 코드를 쓴다.
+일일 초안 생성은 워커가 담당한다. 별도의 생성용 HTTP 경로는 없다. 운영 데이터와 OPS 조회 토큰을 함께 사용할 때 00:10 KST에 전날 HTTP 지표를 저장한다. 08:30에 전날 발생한 `maemusae-api` 이벤트를 조회해 `environment=production`이고 원본 시스템이 당일 08:30까지 수신한 건만 저장한다. 원본 수신 시각과 서비스 적재 시각은 따로 보존한다.
+
+| 워커 내부 오류 | 실패 조건 |
+| --- | --- |
+| `OPS_DAILY_METRICS_MISSING` | 최초 수집 시 기준일 HTTP 지표가 없다. |
+| `OPS_EVENT_PERIOD` · `OPS_EVENT_SCOPE` | 응답 기간이 요청과 다르거나 서비스·발생 시각이 조회 범위를 벗어났다. |
+| `OPS_EVENT_CURSOR` · `OPS_EVENT_INCOMPLETE` | 커서가 유효하지 않거나 마지막 페이지의 총건수와 필터 적용 전 고유 이벤트 수가 다르다. |
+| `OPS_EVENT_NOT_STORED` | 저장 대상이었던 이벤트 ID와 영역을 서비스 DB에서 확인할 수 없다. |
+
+위 코드는 [이벤트 조회](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/blob/ff3a6f8fe48f2633a1b74c1fec8789a2349f7b4a/backend/app/features/ops/collection.py)와 [일일 보고서 워커](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/blob/ff3a6f8fe48f2633a1b74c1fec8789a2349f7b4a/backend/app/features/watch_reports/daily_report.py)의 내부 오류다. 실패한 회차의 부분 적재를 취소하고 분석을 시작하지 않는다. HTTP 클라이언트는 수집 개요의 `failed`를 확인한다.
+
+시범 데이터 또는 토큰 미설정 환경에서는 기존 기록을 읽는다. 빈 영역의 수집 완료를 확인할 수 없으면 `check`로 보류한다. 정상 조회된 0건은 분석 대상에 포함한다. 분석 재시도에는 고정된 입력을 사용하며 최초 시도를 포함해 1분 간격으로 최대 3회 분석한다.
+
+**근거 확인** · 로그는 `L`, 집계 지표는 `M`으로 시작하는 내부 참조 코드를 쓴다. 개별 로그가 없는 날에는 지표만 인용할 수 있다. `GET /api/watch/reports/{report_no}` 응답의 `evidence[]`에서 0건인 영역은 `source_type=metric_aggregate`, `source_id=wn_log.daily_metric.id`로 연결한다. 해당 근거를 조회할 수 있으면 `detail.metric_name`은 `event_count`이며 값은 0이다. 작성 담당자가 결재 완료 전에 조회하는 `GET /api/watch/reports/{report_no}/analysis`의 `original.logs`는 빈 배열일 수 있다.
 
 **모델 연결**은 일일·긴급 초안 모두 서버의 `LLM_PROVIDER=openai`, `OPENAI_API_KEY`, `LLM_MODEL`을 사용한다. `LLM_BASE_URL`을 설정하면 해당 OpenAI 호환 주소로 요청한다. 비워 두면 기본 주소를 사용한다. 클라이언트 요청에는 모델 주소나 키를 넣지 않는다.
 
@@ -506,7 +547,7 @@ GET /api/watch/settings/audit?group=role&action=grant&page=1&size=20
 | `/incidents` | 쿼리 `day=YYYY-MM-DD` 필수 | 인프라 장애 배열. 표시 번호가 없거나 `INF-`로 시작하는 항목을 반환한다. |
 | `/incidents/{identifier}` | 목록의 `incident_id`인 소문자 16진수 12자리. 화면의 사건 번호나 DB의 UUID를 넣지 않는다. | `incident`, `metrics`, `traces`. 영향 지표 상태는 `in_progress` 또는 `final`이다. |
 | `/daily/{day}` | 경로에 기준일 `YYYY-MM-DD` | 인프라에는 `incidents`와 `traces`, 보안에는 `security`를 반환한다. 두 권한 보유자와 관리자는 세 필드를 모두 받는다. |
-| `/daily/{day}/metrics` | 경로에 기준일 `YYYY-MM-DD` | 서비스 DB의 `wn_log.daily_http_summary`에서 읽는다. 저장한 지표가 없으면 HTTP 200과 JSON `null`을 반환한다. |
+| `/daily/{day}/metrics` | 경로에 기준일 `YYYY-MM-DD` | 서비스 DB의 `wn_log.daily_http_summary`에서 읽는다. 저장 행이 없으면 HTTP 200과 JSON `null`을 반환한다. 이 응답으로 보안·인프라 이벤트 건수나 워커 실행 여부를 판단할 수 없다. |
 
 로그와 이벤트의 시각은 시간대를 포함해야 하며 `start < end`여야 한다. 다음 페이지를 읽을 때만 `next_cursor` 값을 쿼리 `cursor`(1~2,048자)에 넣는다. `null`이면 마지막 페이지다.
 
@@ -560,7 +601,7 @@ GET  /api/watch/reports/{report_no}/approval
 
 | 현재 상태 | 호출 API 또는 명령 | 허용 역할 | 전환 후 상태 | 주요 거절 코드 |
 | --- | --- | --- | --- | --- |
-| 전일분 준비 | 일일 예약 작업 | 시스템 | 000 초안 · draft | 작업 기록 확인 |
+| 전일 수집 완료 · 정상 0건 포함 | 일일 예약 작업 | 시스템 | 분석·인용 검증 성공 시 000 초안 · draft | `check` 또는 `failed`이면 해당 회차 생성 보류·중단 |
 | 복구 확인 | POST final-report | 영역 + 작성자 | 000 초안 · draft | 403, 409 |
 | 초안 000 | confirm | 작성자 | completed | 409, 422 |
 | 작성 완료 | `save_working_version` | 작성자 | completed 유지 | 409, 422 |
@@ -634,16 +675,17 @@ GET  /api/watch/reports/{report_no}/approval
  "request_id":"sample-409"}
 ```
 
-[보고서 라우터](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/blob/62db679bc01b263890bde9b0e37386c8435546c5/backend/app/features/watch_reports/router.py) · [사건 상세·긴급 초안](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/blob/62db679bc01b263890bde9b0e37386c8435546c5/backend/app/features/watch_reports/incidents.py) · [결재 조건](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/blob/62db679bc01b263890bde9b0e37386c8435546c5/backend/app/features/watch_reports/approval.py) · [OPS 수신](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/blob/62db679bc01b263890bde9b0e37386c8435546c5/backend/app/features/watch/ops_notify.py) · [테스트](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/tree/62db679bc01b263890bde9b0e37386c8435546c5/backend/tests/features)
+[보고서 라우터](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/blob/ff3a6f8fe48f2633a1b74c1fec8789a2349f7b4a/backend/app/features/watch_reports/router.py) · [사건 상세·긴급 초안](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/blob/ff3a6f8fe48f2633a1b74c1fec8789a2349f7b4a/backend/app/features/watch_reports/incidents.py) · [결재 조건](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/blob/ff3a6f8fe48f2633a1b74c1fec8789a2349f7b4a/backend/app/features/watch_reports/approval.py) · [OPS 수신](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/blob/ff3a6f8fe48f2633a1b74c1fec8789a2349f7b4a/backend/app/features/watch/ops_notify.py) · [테스트](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/tree/ff3a6f8fe48f2633a1b74c1fec8789a2349f7b4a/backend/tests/features)
 
-[통합 API 조회 라우터](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/blob/62db679bc01b263890bde9b0e37386c8435546c5/backend/app/features/ops/router.py) · [OPS 응답 검증과 오류 변환](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/blob/62db679bc01b263890bde9b0e37386c8435546c5/backend/app/features/ops/client.py) · [전날 지표 저장](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/blob/62db679bc01b263890bde9b0e37386c8435546c5/backend/app/features/ops/daily.py) · [일일 보고서 생성](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/blob/62db679bc01b263890bde9b0e37386c8435546c5/backend/app/features/watch_reports/daily_report.py)
+[통합 API 조회 라우터](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/blob/ff3a6f8fe48f2633a1b74c1fec8789a2349f7b4a/backend/app/features/ops/router.py) · [OPS 응답 검증과 오류 변환](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/blob/ff3a6f8fe48f2633a1b74c1fec8789a2349f7b4a/backend/app/features/ops/client.py) · [전날 지표 저장](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/blob/ff3a6f8fe48f2633a1b74c1fec8789a2349f7b4a/backend/app/features/ops/daily.py) · [일일 보고서 생성](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/blob/ff3a6f8fe48f2633a1b74c1fec8789a2349f7b4a/backend/app/features/watch_reports/daily_report.py)
 
-[보고서 목록 응답](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/blob/62db679bc01b263890bde9b0e37386c8435546c5/backend/app/features/watch_demo/home.py) · [목록 권한·작성자 테스트](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/blob/62db679bc01b263890bde9b0e37386c8435546c5/backend/tests/features/test_report_management.py) · [모델 설정 테스트](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/blob/62db679bc01b263890bde9b0e37386c8435546c5/backend/tests/features/test_ai_report.py) · [로그인 복귀 테스트](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/blob/62db679bc01b263890bde9b0e37386c8435546c5/frontend/tests/login-return.test.mjs)
+[보고서 목록 응답](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/blob/ff3a6f8fe48f2633a1b74c1fec8789a2349f7b4a/backend/app/features/watch_demo/home.py) · [목록 권한·작성자 테스트](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/blob/ff3a6f8fe48f2633a1b74c1fec8789a2349f7b4a/backend/tests/features/test_report_management.py) · [모델 설정 테스트](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/blob/ff3a6f8fe48f2633a1b74c1fec8789a2349f7b4a/backend/tests/features/test_ai_report.py) · [로그인 복귀 테스트](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/blob/ff3a6f8fe48f2633a1b74c1fec8789a2349f7b4a/frontend/tests/login-return.test.mjs)
 
 ## 6. 변경 이력
 
 | 버전 | 일자 | 구분 | 변경 내용 | 영향 과정 |
 | --- | --- | --- | --- | --- |
+| v1.2 | 2026-12-25 | 변경 | [SERVICE PR #29](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/pull/29) 기준으로 수집 개요의 정상 0건·미확인·실패 응답, 워커 내부 오류 및 집계 근거를 보완했다. SERVICE `ff3a6f8`까지 HTTP 경로와 권한은 동일하다. | 풀스택·인프라·보안 |
 | v1.1 | 2026-12-25 | 변경 | SERVICE `62db679` 기준으로 목록의 `author_name`, 결재·재시도 조건, 모델 연결과 오류 응답을 반영했다. OPS 조회 8개와 권한·감사·오류 변환을 추가해 공통 68개 작업을 수록했다. | 풀스택·인프라·보안 |
 | v1.0 | 2026-12-24 | 보완 | 업무 경로·권한·결재 전이·오류를 정리했다. | 풀스택·인프라·보안 |
 

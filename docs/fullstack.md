@@ -1,8 +1,10 @@
 # 풀스택 산출물
 
-문서 버전 v1.3 · 2026-12-25 · [SERVICE 기준 커밋 `62db679`](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/commit/62db679bc01b263890bde9b0e37386c8435546c5)
+문서 버전 v1.4 · 2026-12-25 · [SERVICE 기준 커밋 `ff3a6f8`](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/commit/ff3a6f8fe48f2633a1b74c1fec8789a2349f7b4a)
 
 와치냥은 매무새의 운영 기록을 일일 종합 보고서와 복구된 사건별 긴급 최종보로 정리합니다. 담당자는 종합 현황(`/watch`)에서 사건과 보고서를 확인하고 초안의 근거를 검토합니다. 결재가 끝나면 권한에 따라 승인본을 열람하거나 PDF로 내려받을 수 있습니다.
+
+[주요 화면 정렬](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/pull/30)에 따라 종합 현황·로그·보고서 목록·설정 화면의 본문 너비와 정렬을 운영 지표 화면에 맞췄습니다.
 
 ## 최종 산출물
 
@@ -28,22 +30,24 @@
 
 ## 일일 종합 보고서 생성
 
-운영 데이터와 OPS 조회 토큰을 함께 사용하는 경우, 웹 서버와 분리된 두 워커가 다음 순서로 실행됩니다. 보고 기준일은 한국 시각으로 전날입니다.
+보고 기준일은 한국 시각으로 전날입니다. [SERVICE PR #29](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/pull/29)에 정상 0건 처리가 반영됐습니다. 아래는 운영 DB와 OPS 조회 토큰을 설정한 경우의 실행 절차입니다. 시연 데이터는 유지합니다. 별도 운영 DB 적용과 워커 정기 실행은 아직 확인되지 않았습니다. 배포 요청의 진행 상황은 [인프라 요청 #169](https://github.com/saebyeok-baesong/INFRA-watch-nyang/issues/169)에서 확인할 수 있습니다.
 
 | 시각(KST) | 처리 절차 | 결과 확인 |
 | --- | --- | --- |
 | 00:10 · 지표 저장 | 지표 워커가 전날 00시부터 당일 00시 직전까지의 시간별 HTTP 요약을 `wn_log.daily_http_summary`에 기준일당 한 번 저장합니다. | **운영 지표 → 일일 요약**에서 전날 날짜를 선택합니다. |
 | 08:30 · 이벤트 수집 | 보고서 워커가 저장된 지표를 확인하고, 전날 발생해 원본 시스템이 당일 08:30까지 수신한 `maemusae-api` 운영 이벤트를 `wn_log`에 추가합니다. 같은 `event_id`는 덮어쓰지 않습니다. | **로그 → 저장 기록**에서 확인합니다. 서비스 DB 적재 시각과 원본 수신 시각을 구분합니다. |
-| 수집 후 · 초안 생성 | 보안·인프라 입력과 수집 상태를 확인한 뒤 AI가 초안을 작성합니다. 서버가 로그와 지표 인용을 검증해 000판과 근거를 함께 저장합니다. | **보고서 → 일일 종합**에서 기준일과 근거를 대조합니다. 작성자는 001판으로 저장한 뒤 결재를 요청합니다. |
+| 수집 후 · 초안 생성 | 보안·인프라의 수집 완료와 건수를 확인한 뒤 AI가 초안을 작성합니다. 0건인 영역은 `event_count` 집계 ID를 인용합니다. | **보고서 → 일일 종합**에서 000판의 별첨과 인용 근거를 확인합니다. 작성자는 001판으로 저장한 뒤 결재를 요청합니다. |
 
-- **수집 실패와 생성 보류** · OPS 연동으로 처음 수집할 때 전날 지표가 없으면 수집에 실패합니다. 보안 또는 인프라 입력이 부족하면 초안 생성을 보류합니다.
+- **조회 완료** · OPS를 마지막 페이지까지 조회하고 저장을 확인하면 보안·인프라 한쪽 또는 양쪽이 0건이어도 초안을 생성합니다. 0건만으로 안전을 단정하지 않습니다.
+- **조회 실패** · 최초 수집 시 전날 HTTP 지표가 없거나 OPS 조회·저장에 실패하면 부분 결과로 초안을 만들지 않습니다.
+- **확인 필요** · 빈 영역의 수집 완료를 확인할 수 없거나 기록 수와 집계가 맞지 않으면 생성을 보류합니다.
 - **시범 데이터 또는 토큰 미설정** · 보고서 워커는 기존 `wn_log` 기록을 사용합니다. 운영 중 OPS 조회가 실패하면 오류를 기록하고 시범 데이터로 전환하지 않습니다.
 
 [워커 설정과 실행 조건](../deliverables/fullstack/02-repository-guide.md#71-두-워커의-실행-조건) · [상시 실행과 외부 스케줄러](../deliverables/fullstack/02-repository-guide.md#72-실행-방식-선택) · [결과가 보이지 않을 때](../deliverables/fullstack/02-repository-guide.md#74-결과가-보이지-않을-때)
 
 ## 서비스 코드와 연동 계약
 
-- [SERVICE-watch-nyang](https://github.com/saebyeok-baesong/SERVICE-watch-nyang) · [OPS 조회 코드](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/tree/62db679bc01b263890bde9b0e37386c8435546c5/backend/app/features/ops) · [일일 보고서 생성 코드](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/blob/62db679bc01b263890bde9b0e37386c8435546c5/backend/app/features/watch_reports/daily_report.py)
+- [SERVICE-watch-nyang](https://github.com/saebyeok-baesong/SERVICE-watch-nyang) · [OPS 조회 코드](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/tree/ff3a6f8fe48f2633a1b74c1fec8789a2349f7b4a/backend/app/features/ops) · [일일 보고서 생성 코드](https://github.com/saebyeok-baesong/SERVICE-watch-nyang/blob/ff3a6f8fe48f2633a1b74c1fec8789a2349f7b4a/backend/app/features/watch_reports/daily_report.py)
 - 연동 계약 초안 · [HTTP 지표 요약](../contracts/metrics-summary.md) · [이벤트와 로그 줄 읽기](../contracts/events-logs-read.md) · [장애 통계](../contracts/incident-metrics.md) · [트레이스 읽기](../contracts/traces-read.md)
 
 ## 참고 자료
@@ -54,6 +58,7 @@
 
 | 버전 | 날짜 | 구분 | 내용 |
 | --- | --- | --- | --- |
+| 1.4 | 2026-12-25 | 변경 | SERVICE `ff3a6f8`의 정상 0건 처리와 집계 근거, 운영 환경 분리 및 자동 실행 요청 상태를 반영했습니다. |
 | 1.3 | 2026-12-25 | 보완 | OPS 조회 권한과 화면별 데이터 출처, 00:10 지표 저장과 08:30 이벤트 수집, 일일 초안 생성·확인 절차를 반영했습니다. |
 | 1.2 | 2026-12-24 | 보완 | 풀스택 최종 산출물 3종의 링크를 추가하고 요구사항 정의서가 미등록으로 표시된 안내를 바로잡았다. |
 | 1.1 | 2026-12-23 | 보완 | 이벤트와 로그 줄 읽기 계약 링크 추가 |
