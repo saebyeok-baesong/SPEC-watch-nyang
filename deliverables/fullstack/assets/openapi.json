@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "와치냥 | WatchNyang",
-    "version": "1.0",
-    "description": "TEAM 1 새벽배송 · 2026-12-24 · main 0ae6915. FastAPI에서 추출한 업무 명세에 실제 인증 조건, 오류, 보고서 동작과 OPS 수신 형식을 보완했다. 로컬 전용 별칭은 제외한다. 동적으로 반환하는 객체는 주요 필드를 기술하며 추가 필드를 허용한다."
+    "version": "1.1",
+    "description": "TEAM 1 새벽배송 · 2026-12-25 · SERVICE main 62db679. 공통 경로 62개, 작업 68개를 다룬다. FastAPI 명세에 인증 조건, 동적 응답, 결재 명령, OPS 조회 및 알림 수신 형식을 보완했다. 로컬 관리자 별칭 4개는 제외했다."
   },
   "paths": {
     "/health": {
@@ -2644,7 +2644,7 @@
             }
           }
         },
-        "description": "필요 권한 · OPS 서명 · 원본 본문 바이트와 시각을 사용한다. 같은 event_id는 한 번만 저장한다.",
+        "description": "발신 시각과 서명을 확인한 뒤 같은 event_id의 알림을 한 번만 저장한다. 이 응답은 원본 로그 수집 또는 보고서 생성의 완료를 뜻하지 않는다.",
         "security": [
           {
             "OpsSignature": []
@@ -2657,7 +2657,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Unix 초. 허용 시차 300초",
+            "description": "Unix 시각(초). 서버 기준 300초 이내.",
             "required": true
           },
           {
@@ -2702,7 +2702,8 @@
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "format": "date-time"
                   },
                   "alertname": {
                     "type": [
@@ -2738,13 +2739,15 @@
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "format": "date-time"
                   },
                   "alert_resolved_at": {
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "format": "date-time"
                   }
                 },
                 "required": [
@@ -3410,7 +3413,8 @@
                 }
               ],
               "title": "Daily Date"
-            }
+            },
+            "description": "일일 보고서가 존재하는지 확인할 날짜. 보고서 목록을 필터링하지 않는다."
           }
         ],
         "responses": {
@@ -3449,22 +3453,69 @@
                             "type": [
                               "string",
                               "null"
-                            ]
+                            ],
+                            "format": "date"
                           },
                           "pending_step": {
                             "type": [
                               "integer",
                               "null"
+                            ],
+                            "enum": [
+                              1,
+                              2,
+                              null
                             ]
+                          },
+                          "report_stage": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "일일 보고서는 null, 긴급 최종보는 final."
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "해당 판 저장 시각"
+                          },
+                          "my_task": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "approve",
+                              "revise",
+                              null
+                            ],
+                            "description": "본인의 결재 또는 수정 업무"
+                          },
+                          "resubmitted": {
+                            "type": "boolean",
+                            "description": "재상신 여부. 최종 승인 항목에는 생략될 수 있다."
                           }
-                        }
+                        },
+                        "required": [
+                          "report_no",
+                          "kind",
+                          "title",
+                          "revision_no",
+                          "status",
+                          "report_date",
+                          "pending_step",
+                          "report_stage",
+                          "created_at",
+                          "my_task"
+                        ]
                       }
                     },
                     "daily_missing": {
                       "type": [
                         "boolean",
                         "null"
-                      ]
+                      ],
+                      "description": "해당 날짜의 미삭제 일일 보고서 판이 없으면 true, 날짜를 생략하면 null."
                     }
                   },
                   "required": [
@@ -3514,9 +3565,19 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
-        "description": "필요 권한 · 로그인 · 문서별"
+        "description": "로그인 계정의 종합 현황이다. daily_date는 daily_missing을 계산할 때만 사용한다. author_name은 포함하지 않는다."
       }
     },
     "/api/watch/reports": {
@@ -3562,20 +3623,92 @@
                             "type": [
                               "string",
                               "null"
-                            ]
+                            ],
+                            "format": "date"
                           },
                           "pending_step": {
                             "type": [
                               "integer",
                               "null"
+                            ],
+                            "enum": [
+                              1,
+                              2,
+                              null
                             ]
+                          },
+                          "report_stage": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "일일 보고서는 null, 긴급 최종보는 final."
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "해당 판 저장 시각"
+                          },
+                          "my_task": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "approve",
+                              "revise",
+                              null
+                            ],
+                            "description": "본인의 결재 또는 수정 업무"
+                          },
+                          "resubmitted": {
+                            "type": "boolean",
+                            "description": "재상신 여부. 최종 승인 항목에는 생략될 수 있다."
+                          },
+                          "author_name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "표시한 판을 저장한 사람의 이름. AI·시스템 생성본은 시스템, 이름이 없거나 작성자 계정이 삭제되면 null."
                           }
-                        }
+                        },
+                        "required": [
+                          "report_no",
+                          "kind",
+                          "title",
+                          "revision_no",
+                          "status",
+                          "report_date",
+                          "pending_step",
+                          "report_stage",
+                          "created_at",
+                          "my_task",
+                          "author_name"
+                        ]
                       }
                     }
                   },
                   "required": [
                     "reports"
+                  ]
+                },
+                "example": {
+                  "reports": [
+                    {
+                      "report_no": "RPT-D-20261220",
+                      "kind": "daily",
+                      "report_date": "2026-12-20",
+                      "revision_no": 0,
+                      "title": "2026-12-20 일일 종합 보고서",
+                      "status": "draft",
+                      "report_stage": null,
+                      "created_at": "2026-12-21T08:31:00+09:00",
+                      "author_name": "시스템",
+                      "pending_step": null,
+                      "resubmitted": false,
+                      "my_task": null
+                    }
                   ]
                 }
               }
@@ -3610,6 +3743,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -3617,7 +3760,7 @@
             "HTTPBearer": []
           }
         ],
-        "description": "필요 권한 · 로그인 · 문서별"
+        "description": "로그인한 계정이 열람할 수 있는 최신 판을 보고서별로 반환한다. 일일 보고서가 먼저 나오며, 긴급 보고서는 사건 날짜와 순번의 내림차순이다. author_name은 이 목록에서만 반환한다."
       }
     },
     "/api/watch/reports/approved": {
@@ -3626,7 +3769,7 @@
           "watch-reports"
         ],
         "summary": "승인본과 사용 권한",
-        "description": "필요 권한 · 열람 또는 PDF 권한",
+        "description": "승인본 열람 또는 PDF 다운로드 권한이 있는 항목만 반환한다. 상세 열람과 PDF 권한은 독립적이다.",
         "operationId": "approved_report_list_api_watch_reports_approved_get",
         "responses": {
           "200": {
@@ -3657,10 +3800,12 @@
                             "type": "string"
                           },
                           "can_read": {
-                            "type": "boolean"
+                            "type": "boolean",
+                            "description": "해당 판의 상신자 또는 실제 승인·이관한 결재자."
                           },
                           "can_download": {
-                            "type": "boolean"
+                            "type": "boolean",
+                            "description": "내려받을 수 있는 최종 승인 판의 작성자, 실제 승인·이관한 결재자 또는 관리자."
                           }
                         },
                         "required": [
@@ -3704,6 +3849,16 @@
           },
           "403": {
             "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -4089,6 +4244,23 @@
                             "items": {
                               "type": "object"
                             }
+                          },
+                          "deleted_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "rejection_reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "description": "삭제된 판은 상태, 본문, 근거가 생략된다."
                           }
                         }
                       }
@@ -4133,6 +4305,26 @@
           },
           "403": {
             "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -4260,6 +4452,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "description": "필요 권한 · 편집 가능 작성자"
@@ -4331,6 +4533,26 @@
           },
           "403": {
             "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -4456,6 +4678,15 @@
                   "value": {
                     "kind": "delete_version",
                     "revision_no": 1
+                  }
+                },
+                "resubmit": {
+                  "value": {
+                    "kind": "submit",
+                    "revision_no": 2,
+                    "approver": "first",
+                    "approver_id": 21,
+                    "previous_request_id": "10000000-0000-4000-8000-000000000001"
                   }
                 }
               }
@@ -4660,6 +4891,26 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "description": "필요 권한 · 승인 전 작성자"
@@ -4685,7 +4936,8 @@
             "schema": {
               "type": "string",
               "title": "Number"
-            }
+            },
+            "description": "사건 표시 번호. 예시 INF-20261220-001 또는 SEC-20261220-001. 기존 INC- 번호 호환."
           }
         ],
         "responses": {
@@ -4744,20 +4996,78 @@
                     "events": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "type": "object",
+                        "properties": {
+                          "source_id": {
+                            "type": "string"
+                          },
+                          "time": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "role": {
+                            "type": "string"
+                          },
+                          "event": {
+                            "type": "string"
+                          },
+                          "summary": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "source_id",
+                          "time",
+                          "role",
+                          "event",
+                          "summary"
+                        ]
                       }
                     },
                     "report": {
                       "type": [
                         "object",
                         "null"
-                      ]
+                      ],
+                      "properties": {
+                        "report_no": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "report_no"
+                      ],
+                      "description": "보고서가 없으면 null이다. 기존 보고서의 열람 권한이 없으면 report_no만 null이다."
                     },
                     "analysis": {
                       "type": [
                         "object",
                         "null"
-                      ]
+                      ],
+                      "description": "초안 생성 전 작성자가 요청한 최근 분석 시도. 이력이 없으면 null.",
+                      "properties": {
+                        "attempt_no": {
+                          "type": "integer"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "running",
+                            "failed",
+                            "succeeded"
+                          ]
+                        },
+                        "error_code": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "citation_errors": {}
+                      }
                     },
                     "blocked_reason": {
                       "type": [
@@ -4854,7 +5164,8 @@
             "schema": {
               "type": "string",
               "title": "Number"
-            }
+            },
+            "description": "사건 표시 번호. 예시 INF-20261220-001 또는 SEC-20261220-001. 기존 INC- 번호 호환."
           },
           {
             "name": "retry_only",
@@ -4864,7 +5175,8 @@
               "type": "boolean",
               "default": false,
               "title": "Retry Only"
-            }
+            },
+            "description": "재시도 전용 모드. 재사용할 저장 입력이 없으면 409를 반환한다."
           }
         ],
         "responses": {
@@ -4945,7 +5257,7 @@
             }
           },
           "409": {
-            "description": "Conflict",
+            "description": "복구 근거, 입력 또는 조회 환경이 유효하지 않음",
             "content": {
               "application/json": {
                 "schema": {
@@ -4955,7 +5267,7 @@
             }
           },
           "502": {
-            "description": "Bad Gateway",
+            "description": "분석 또는 인용 검증 실패",
             "content": {
               "application/json": {
                 "schema": {
@@ -4965,7 +5277,7 @@
             }
           },
           "503": {
-            "description": "Service Unavailable",
+            "description": "DB 조회 실패 또는 분석 제공자·키 설정 오류",
             "content": {
               "application/json": {
                 "schema": {
@@ -4996,7 +5308,7 @@
             }
           }
         },
-        "description": "필요 권한 · 영역 권한과 작성자 · 별도 본문 없이 호출한다. retry_only=true는 저장한 입력으로만 재시도한다."
+        "description": "조회 영역과 WATCH_REPORT_AUTHOR를 확인한다. 복구된 사건에 대해 요청 본문 없이 호출한다. retry_only=true는 기존 입력만 사용한다. 분석 주소와 모델, 키는 서버에서 설정한다."
       }
     },
     "/api/watch/settings/people": {
@@ -5371,10 +5683,1646 @@
         },
         "description": "필요 권한 · 관리자"
       }
+    },
+    "/api/watch/ops/metrics": {
+      "get": {
+        "tags": [
+          "watch-ops"
+        ],
+        "summary": "1시간·24시간 HTTP 지표",
+        "operationId": "metrics_api_watch_ops_metrics_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hours",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "1",
+                "24"
+              ],
+              "type": "string",
+              "default": "1",
+              "title": "Hours"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "1시간·24시간 HTTP 지표",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsMetrics"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/OpsLoginRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/OpsAreaForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/OpsNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/OpsInvalidQuery"
+          },
+          "502": {
+            "$ref": "#/components/responses/OpsBadGateway"
+          },
+          "503": {
+            "$ref": "#/components/responses/OpsUnavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/OpsReadFailure"
+          }
+        },
+        "description": "필요 권한 · 인프라 또는 보안 또는 관리자. 현재 UTC 분 경계까지 1시간(60초 간격) 또는 24시간(300초 간격)을 조회한다. 요청 수 0과 자료 없음(null)을 구분한다."
+      }
+    },
+    "/api/watch/ops/logs": {
+      "get": {
+        "tags": [
+          "watch-ops"
+        ],
+        "summary": "서비스 로그와 다음 페이지 커서",
+        "operationId": "logs_api_watch_ops_logs_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "title": "End"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "severity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "DEBUG",
+                    "INFO",
+                    "WARN",
+                    "ERROR",
+                    "CRITICAL"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Severity"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "서비스 로그와 다음 페이지 커서",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsLogs"
+                },
+                "example": {
+                  "start": "2026-12-20T00:00:00Z",
+                  "end": "2026-12-20T01:00:00Z",
+                  "next_cursor": null,
+                  "expired": false,
+                  "logs": [
+                    {
+                      "log_id": "10001",
+                      "time": "2026-12-20T00:12:30Z",
+                      "severity": "ERROR",
+                      "logger": "example.api",
+                      "request_id": "sample-request-01",
+                      "trace_id": "00000000000000000000000000000001"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/OpsLoginRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/OpsAreaForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/OpsNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/OpsInvalidLogQuery"
+          },
+          "502": {
+            "$ref": "#/components/responses/OpsBadGateway"
+          },
+          "503": {
+            "$ref": "#/components/responses/OpsAuditedUnavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/OpsReadFailure"
+          }
+        },
+        "description": "필요 권한 · 인프라 또는 관리자. 시간대를 지정한 start부터 end까지 최대 24시간. 원문과 임의 속성을 제외하고 다음 페이지는 next_cursor로 조회한다. 캐시 사용 시에도 조회 기록을 먼저 저장한다."
+      }
+    },
+    "/api/watch/ops/events": {
+      "get": {
+        "tags": [
+          "watch-ops"
+        ],
+        "summary": "영역별 이벤트와 사건 번호",
+        "operationId": "events_api_watch_ops_events_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "title": "End"
+            }
+          },
+          {
+            "name": "area",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "infrastructure",
+                "security"
+              ],
+              "type": "string",
+              "title": "Area"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "event_name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "auth.login_failed",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Event Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "영역별 이벤트와 사건 번호",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsEvents"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/OpsLoginRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/OpsAreaForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/OpsNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/OpsInvalidEventQuery"
+          },
+          "502": {
+            "$ref": "#/components/responses/OpsBadGateway"
+          },
+          "503": {
+            "$ref": "#/components/responses/OpsAuditedUnavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/OpsReadFailure"
+          }
+        },
+        "description": "필요 권한 · 요청 영역 권한 또는 관리자. 시간대를 지정한 start부터 end까지 최대 31일. auth.login_failed는 보안 영역만 허용한다. 사건 번호를 요청 영역으로 제한한다. 캐시 사용 시에도 조회 기록을 먼저 저장한다."
+      }
+    },
+    "/api/watch/ops/traces/{trace_id}": {
+      "get": {
+        "tags": [
+          "watch-ops"
+        ],
+        "summary": "요청의 처리 구간과 지연 시간",
+        "operationId": "trace_api_watch_ops_traces__trace_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "trace_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Trace Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "요청의 처리 구간과 지연 시간",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsTrace"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/OpsLoginRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/OpsAreaForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/OpsNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/OpsInvalidQuery"
+          },
+          "502": {
+            "$ref": "#/components/responses/OpsBadGateway"
+          },
+          "503": {
+            "$ref": "#/components/responses/OpsAuditedUnavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/OpsReadFailure"
+          }
+        },
+        "description": "필요 권한 · 인프라 또는 관리자. 소문자 16진수 32자리 트레이스 ID로 요청의 처리 구간을 조회한다. 캐시 사용 시에도 조회 기록을 먼저 저장한다."
+      }
+    },
+    "/api/watch/ops/incidents": {
+      "get": {
+        "tags": [
+          "watch-ops"
+        ],
+        "summary": "기준일의 인프라 장애 목록",
+        "operationId": "incidents_api_watch_ops_incidents_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "기준일의 인프라 장애 목록",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OpsIncident"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/OpsLoginRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/OpsAreaForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/OpsNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/OpsInvalidQuery"
+          },
+          "502": {
+            "$ref": "#/components/responses/OpsBadGateway"
+          },
+          "503": {
+            "$ref": "#/components/responses/OpsAuditedUnavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/OpsReadFailure"
+          }
+        },
+        "description": "필요 권한 · 인프라 또는 관리자. 기준일의 인프라 장애 목록을 배열로 반환한다. 캐시 사용 시에도 조회 기록을 먼저 저장한다."
+      }
+    },
+    "/api/watch/ops/incidents/{identifier}": {
+      "get": {
+        "tags": [
+          "watch-ops"
+        ],
+        "summary": "장애 정보·영향 지표·요청 트레이스",
+        "operationId": "incident_api_watch_ops_incidents__identifier__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "identifier",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{12}$",
+              "title": "Identifier"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "장애 정보·영향 지표·요청 트레이스",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "incident": {
+                      "$ref": "#/components/schemas/OpsIncident"
+                    },
+                    "metrics": {
+                      "$ref": "#/components/schemas/OpsImpact"
+                    },
+                    "traces": {
+                      "$ref": "#/components/schemas/OpsIncidentTraces"
+                    }
+                  },
+                  "required": [
+                    "incident",
+                    "metrics",
+                    "traces"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/OpsLoginRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/OpsAreaForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/OpsNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/OpsInvalidQuery"
+          },
+          "502": {
+            "$ref": "#/components/responses/OpsBadGateway"
+          },
+          "503": {
+            "$ref": "#/components/responses/OpsAuditedUnavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/OpsReadFailure"
+          }
+        },
+        "description": "필요 권한 · 인프라 또는 관리자. OPS 장애 ID는 소문자 16진수 12자리다. 화면 사건 번호, 서비스 DB 내부 UUID와 구분한다. 캐시 사용 시에도 조회 기록을 먼저 저장한다."
+      }
+    },
+    "/api/watch/ops/daily/{day}": {
+      "get": {
+        "tags": [
+          "watch-ops"
+        ],
+        "summary": "담당 영역별 일일 요약과 요청 경로",
+        "operationId": "daily_api_watch_ops_daily__day__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "day",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "담당 영역별 일일 요약과 요청 경로",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "incidents": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OpsIncident"
+                      }
+                    },
+                    "traces": {
+                      "$ref": "#/components/schemas/OpsDailyTraces"
+                    },
+                    "security": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/OpsSecuritySummary"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "anyOf": [
+                    {
+                      "required": [
+                        "incidents",
+                        "traces"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "security"
+                      ]
+                    }
+                  ],
+                  "dependentRequired": {
+                    "incidents": [
+                      "traces"
+                    ],
+                    "traces": [
+                      "incidents"
+                    ]
+                  },
+                  "description": "인프라에는 incidents·traces, 보안에는 security, 두 역할과 관리자에게는 모두 제공한다."
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/OpsLoginRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/OpsAreaForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/OpsNotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/OpsInvalidQuery"
+          },
+          "502": {
+            "$ref": "#/components/responses/OpsBadGateway"
+          },
+          "503": {
+            "$ref": "#/components/responses/OpsAuditedUnavailable"
+          },
+          "default": {
+            "$ref": "#/components/responses/OpsReadFailure"
+          }
+        },
+        "description": "필요 권한 · 인프라 또는 보안 또는 관리자. 기준일과 사용자 영역에 따라 인프라 장애·요청 경로 또는 보안 요약을 제공한다. 캐시 사용 시에도 조회 기록을 먼저 저장한다."
+      }
+    },
+    "/api/watch/ops/daily/{day}/metrics": {
+      "get": {
+        "tags": [
+          "watch-ops"
+        ],
+        "summary": "서비스 DB에 보존한 일일 HTTP 지표",
+        "operationId": "daily_metrics_api_watch_ops_daily__day__metrics_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "day",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "서비스 DB에 보존한 일일 HTTP 지표",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "private, no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/OpsMetrics"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/OpsLoginRequired"
+          },
+          "403": {
+            "$ref": "#/components/responses/OpsAreaForbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/OpsInvalidInput"
+          },
+          "default": {
+            "$ref": "#/components/responses/OpsReadFailure"
+          }
+        },
+        "description": "필요 권한 · 인프라 또는 보안 또는 관리자. DB에 저장된 일별 지표를 반환한다. 미저장 시 HTTP 200과 null을 반환한다. OPS를 호출하지 않는다."
+      }
     }
   },
   "components": {
     "schemas": {
+      "OpsBucket": {
+        "properties": {
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          },
+          "end": {
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "requests": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requests"
+          },
+          "server_errors": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Server Errors"
+          },
+          "error_rate": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Rate"
+          },
+          "p50_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "P50 Ms"
+          },
+          "p95_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "P95 Ms"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "requests",
+          "server_errors",
+          "error_rate"
+        ],
+        "title": "Bucket",
+        "type": "object"
+      },
+      "OpsMetrics": {
+        "properties": {
+          "service": {
+            "const": "maemusae-api",
+            "title": "Service",
+            "type": "string"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          },
+          "end": {
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "step_sec": {
+            "enum": [
+              60,
+              300,
+              3600,
+              86400
+            ],
+            "title": "Step Sec",
+            "type": "integer"
+          },
+          "expired": {
+            "title": "Expired",
+            "type": "boolean"
+          },
+          "computed_at": {
+            "format": "date-time",
+            "title": "Computed At",
+            "type": "string"
+          },
+          "total": {
+            "$ref": "#/components/schemas/OpsBucket"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/OpsBucket"
+            },
+            "title": "Series",
+            "type": "array"
+          },
+          "login_failures": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "로그인 POST 요청의 401 응답 수. 집계 자료가 없으면 null이다."
+          }
+        },
+        "required": [
+          "service",
+          "start",
+          "end",
+          "step_sec",
+          "expired",
+          "computed_at",
+          "total",
+          "series",
+          "login_failures"
+        ],
+        "title": "운영 HTTP 지표",
+        "type": "object"
+      },
+      "OpsIncident": {
+        "properties": {
+          "incident_id": {
+            "pattern": "^[0-9a-f]{12}$",
+            "title": "Incident Id",
+            "type": "string"
+          },
+          "display_id": {
+            "anyOf": [
+              {
+                "pattern": "^(INF|SEC)-\\d{8}-\\d{3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Id"
+          },
+          "status": {
+            "maxLength": 500,
+            "title": "Status",
+            "type": "string"
+          },
+          "alertname": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Alertname"
+          },
+          "app": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "App"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Severity"
+          },
+          "alert_started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Alert Started At"
+          },
+          "alert_resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Alert Resolved At"
+          }
+        },
+        "required": [
+          "incident_id",
+          "display_id",
+          "status"
+        ],
+        "title": "Incident",
+        "type": "object"
+      },
+      "OpsIncidentHttp": {
+        "properties": {
+          "incident": {
+            "$ref": "#/components/schemas/OpsBucket"
+          },
+          "before": {
+            "$ref": "#/components/schemas/OpsBucket"
+          },
+          "previous_day": {
+            "$ref": "#/components/schemas/OpsBucket"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/OpsBucket"
+            },
+            "title": "Series",
+            "type": "array"
+          }
+        },
+        "required": [
+          "incident",
+          "before",
+          "previous_day",
+          "series"
+        ],
+        "title": "IncidentHttp",
+        "type": "object"
+      },
+      "OpsImpact": {
+        "properties": {
+          "incident_id": {
+            "pattern": "^[0-9a-f]{12}$",
+            "title": "Incident Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "in_progress",
+              "final"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "http": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpsIncidentHttp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "incident_id",
+          "status",
+          "http"
+        ],
+        "title": "Impact",
+        "type": "object"
+      },
+      "OpsRequestSpan": {
+        "properties": {
+          "trace_id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Trace Id",
+            "type": "string"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method"
+          },
+          "route": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          },
+          "status_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Code"
+          },
+          "duration_ms": {
+            "title": "Duration Ms",
+            "type": "number"
+          }
+        },
+        "required": [
+          "trace_id",
+          "request_id",
+          "method",
+          "route",
+          "start",
+          "status_code",
+          "duration_ms"
+        ],
+        "title": "RequestSpan",
+        "type": "object"
+      },
+      "OpsIncidentTraces": {
+        "properties": {
+          "incident_id": {
+            "pattern": "^[0-9a-f]{12}$",
+            "title": "Incident Id",
+            "type": "string"
+          },
+          "expired": {
+            "title": "Expired",
+            "type": "boolean"
+          },
+          "server_spans": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Server Spans"
+          },
+          "error_spans": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Spans"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/OpsRequestSpan"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "slowest": {
+            "items": {
+              "$ref": "#/components/schemas/OpsRequestSpan"
+            },
+            "title": "Slowest",
+            "type": "array"
+          }
+        },
+        "required": [
+          "incident_id",
+          "expired",
+          "server_spans",
+          "error_spans",
+          "errors",
+          "slowest"
+        ],
+        "title": "IncidentTraces",
+        "type": "object"
+      },
+      "OpsRouteSummary": {
+        "properties": {
+          "method": {
+            "maxLength": 500,
+            "title": "Method",
+            "type": "string"
+          },
+          "route": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route"
+          },
+          "requests": {
+            "minimum": 0,
+            "title": "Requests",
+            "type": "integer"
+          },
+          "server_errors": {
+            "minimum": 0,
+            "title": "Server Errors",
+            "type": "integer"
+          },
+          "error_rate": {
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Error Rate",
+            "type": "number"
+          },
+          "p95_ms": {
+            "title": "P95 Ms",
+            "type": "number"
+          }
+        },
+        "required": [
+          "method",
+          "route",
+          "requests",
+          "server_errors",
+          "error_rate",
+          "p95_ms"
+        ],
+        "title": "RouteSummary",
+        "type": "object"
+      },
+      "OpsDailyTraces": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "expired": {
+            "title": "Expired",
+            "type": "boolean"
+          },
+          "server_spans": {
+            "minimum": 0,
+            "title": "Server Spans",
+            "type": "integer"
+          },
+          "error_spans": {
+            "minimum": 0,
+            "title": "Error Spans",
+            "type": "integer"
+          },
+          "routes": {
+            "items": {
+              "$ref": "#/components/schemas/OpsRouteSummary"
+            },
+            "title": "Routes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "date",
+          "expired",
+          "server_spans",
+          "error_spans",
+          "routes"
+        ],
+        "title": "DailyTraces",
+        "type": "object"
+      },
+      "OpsSecuritySummary": {
+        "properties": {
+          "new_count": {
+            "minimum": 0,
+            "title": "New Count",
+            "type": "integer"
+          },
+          "posted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posted At"
+          }
+        },
+        "required": [
+          "new_count",
+          "posted_at"
+        ],
+        "title": "SecuritySummary",
+        "type": "object"
+      },
+      "OpsLogLine": {
+        "properties": {
+          "log_id": {
+            "title": "Log Id",
+            "type": "string"
+          },
+          "time": {
+            "format": "date-time",
+            "title": "Time",
+            "type": "string"
+          },
+          "severity": {
+            "maxLength": 500,
+            "title": "Severity",
+            "type": "string"
+          },
+          "logger": {
+            "maxLength": 500,
+            "title": "Logger",
+            "type": "string"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
+          "trace_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trace Id"
+          }
+        },
+        "required": [
+          "log_id",
+          "time",
+          "severity",
+          "logger",
+          "request_id",
+          "trace_id"
+        ],
+        "title": "LogLine",
+        "type": "object"
+      },
+      "OpsLogs": {
+        "properties": {
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          },
+          "end": {
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "expired": {
+            "title": "Expired",
+            "type": "boolean"
+          },
+          "logs": {
+            "items": {
+              "$ref": "#/components/schemas/OpsLogLine"
+            },
+            "title": "Logs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "next_cursor",
+          "expired",
+          "logs"
+        ],
+        "title": "Logs",
+        "type": "object"
+      },
+      "OpsEvent": {
+        "properties": {
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "service": {
+            "maxLength": 500,
+            "title": "Service",
+            "type": "string"
+          },
+          "environment": {
+            "title": "Environment",
+            "type": "string"
+          },
+          "category": {
+            "enum": [
+              "infrastructure",
+              "security",
+              "application",
+              "audit"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "event_name": {
+            "maxLength": 500,
+            "title": "Event Name",
+            "type": "string"
+          },
+          "level": {
+            "maxLength": 500,
+            "title": "Level",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Outcome"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Request Id"
+          }
+        },
+        "required": [
+          "event_id",
+          "timestamp",
+          "service",
+          "environment",
+          "category",
+          "event_name",
+          "level"
+        ],
+        "title": "Event",
+        "type": "object"
+      },
+      "OpsEventRow": {
+        "properties": {
+          "received_at": {
+            "format": "date-time",
+            "title": "Received At",
+            "type": "string"
+          },
+          "incident_ids": {
+            "items": {
+              "pattern": "^(INF|SEC)-\\d{8}-\\d{3}$",
+              "type": "string"
+            },
+            "title": "Incident Ids",
+            "type": "array"
+          },
+          "event": {
+            "$ref": "#/components/schemas/OpsEvent"
+          }
+        },
+        "required": [
+          "received_at",
+          "incident_ids",
+          "event"
+        ],
+        "title": "EventRow",
+        "type": "object"
+      },
+      "OpsEvents": {
+        "properties": {
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          },
+          "end": {
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "total": {
+            "minimum": 0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/OpsEventRow"
+            },
+            "title": "Events",
+            "type": "array"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "next_cursor",
+          "total",
+          "events"
+        ],
+        "title": "Events",
+        "type": "object"
+      },
+      "OpsSpan": {
+        "properties": {
+          "span_id": {
+            "title": "Span Id",
+            "type": "string"
+          },
+          "parent_span_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Span Id"
+          },
+          "service": {
+            "maxLength": 500,
+            "title": "Service",
+            "type": "string"
+          },
+          "kind": {
+            "maxLength": 500,
+            "title": "Kind",
+            "type": "string"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          },
+          "duration_ms": {
+            "title": "Duration Ms",
+            "type": "number"
+          },
+          "status": {
+            "maxLength": 500,
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "span_id",
+          "parent_span_id",
+          "service",
+          "kind",
+          "start",
+          "duration_ms",
+          "status"
+        ],
+        "title": "Span",
+        "type": "object"
+      },
+      "OpsTrace": {
+        "properties": {
+          "trace_id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Trace Id",
+            "type": "string"
+          },
+          "spans": {
+            "items": {
+              "$ref": "#/components/schemas/OpsSpan"
+            },
+            "minItems": 1,
+            "title": "Spans",
+            "type": "array"
+          }
+        },
+        "required": [
+          "trace_id",
+          "spans"
+        ],
+        "title": "Trace",
+        "type": "object"
+      },
       "Account": {
         "properties": {
           "id": {
@@ -8703,6 +10651,18 @@
             "type": [
               "object",
               "null"
+            ],
+            "properties": {
+              "revision_no": {
+                "type": "integer"
+              },
+              "status": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "revision_no",
+              "status"
             ]
           },
           "requests": {
@@ -8806,6 +10766,15 @@
             "type": [
               "object",
               "null"
+            ],
+            "properties": {
+              "can_finalize": {
+                "type": "boolean",
+                "description": "배정된 1차 담당자가 전결할 수 있는지 표시한다."
+              }
+            },
+            "required": [
+              "can_finalize"
             ]
           },
           "second_stage_review": {
@@ -8843,7 +10812,19 @@
             "type": [
               "object",
               "null"
-            ]
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
           }
         },
         "required": [
@@ -8870,6 +10851,118 @@
         "type": "apiKey",
         "in": "header",
         "name": "X-Watchnyang-Signature"
+      }
+    },
+    "responses": {
+      "OpsLoginRequired": {
+        "description": "UNAUTHORIZED · 사용자 인증 필요",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "OpsAreaForbidden": {
+        "description": "FORBIDDEN · 영역 권한 없음",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "OpsNotFound": {
+        "description": "OPS_NOT_FOUND · 원본 기록 없음",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "OpsInvalidQuery": {
+        "description": "VALIDATION_ERROR · OPS_INVALID_QUERY",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "OpsBadGateway": {
+        "description": "OPS_AUTH · OPS_FORBIDDEN · OPS_RESPONSE · OPS_ERROR. 서버 측 인증과 원본 응답을 확인한다.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "OpsUnavailable": {
+        "description": "OPS_CONFIG · OPS_NETWORK · OPS_UNAVAILABLE · OPS_RATE_LIMIT",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "OpsReadFailure": {
+        "description": "처리 실패 · 요청 ID와 오류 코드를 확인한다.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "OpsInvalidLogQuery": {
+        "description": "VALIDATION_ERROR · OPS_WINDOW · OPS_INVALID_QUERY",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "OpsAuditedUnavailable": {
+        "description": "OPS_CONFIG · OPS_NETWORK · OPS_UNAVAILABLE · OPS_RATE_LIMIT · OPS_AUDIT",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "OpsInvalidEventQuery": {
+        "description": "VALIDATION_ERROR · OPS_WINDOW · OPS_FILTER · OPS_INVALID_QUERY",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "OpsInvalidInput": {
+        "description": "VALIDATION_ERROR",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
       }
     }
   },
