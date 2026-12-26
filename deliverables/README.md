@@ -1,6 +1,6 @@
 # 와치냥 프로젝트 산출물
 
-문서 버전 v1.3 · 2026-12-25
+문서 버전 v1.4 · 2026-12-26
 
 ## 풀스택
 
@@ -16,8 +16,11 @@
 
 | 제출물 | 주요 내용 |
 | --- | --- |
+| [인프라 구성 코드 저장소](https://github.com/saebyeok-baesong/INFRA-watch-nyang) | Terraform, Kubernetes 배포(GitOps), CI/CD, 모니터링·알림 설정과 README |
 | [AI 서비스 통합 관측 대시보드](./infra/01-observability-dashboard.md) | 관측 지표와 알림 17종, 대시보드 화면, 부하 시험과 알림 검증 결과 |
 | [운영 및 장애 대응 보고서](./infra/02-operations-incident-report.md) | 배포·운영 절차, 장애 재현과 원인 분석, 승인형 롤백, 개선 결과와 한계 |
+
+서비스 이미지의 Dockerfile과 빌드 워크플로는 [매무새](https://github.com/saebyeok-baesong/SERVICE-maemusae), [와치냥 웹](https://github.com/saebyeok-baesong/SERVICE-watch-nyang), [OPS](https://github.com/saebyeok-baesong/OPS-watch-nyang) 저장소에 있습니다.
 
 ## 분야별 안내
 
@@ -27,6 +30,7 @@
 
 | 버전 | 날짜 | 구분 | 변경 내용 |
 | --- | --- | --- | --- |
+| 1.4 | 2026-12-26 | 보완 | 인프라 구성 코드 저장소와 Dockerfile이 있는 저장소의 주소를 추가했다. |
 | 1.3 | 2026-12-25 | 보완 | 인프라 산출물 2종과 화면 자료를 추가했다. |
 | 1.2 | 2026-12-24 | 수정 | 한글 파일명이 깨지는 문제를 줄이기 위해 풀스택 문서 3종의 파일명을 영문으로 바꾸고 목록과 문서 간 링크를 갱신했다. |
 | 1.1 | 2026-12-24 | 수정 | 경로의 한글이 깨지는 문제를 줄이기 위해 두 폴더 이름을 영문으로 바꾸고 문서와 OpenAPI 링크를 갱신했다. |
