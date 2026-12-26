@@ -1,10 +1,10 @@
 # 1. AI 서비스 통합 관측 대시보드
 
-문서 버전 v1.2 · 2026-12-26
+문서 버전 v1.3 · 2026-12-26
 
 ## 1. 대시보드 개요
 
-| 항목 | 내용 |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;항&#8288;목&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | 내용 |
 | --- | --- |
 | 프로젝트명 | 와치냥(WatchNyang) |
 | 팀명 | 새벽배송 |
@@ -28,7 +28,7 @@
 
 ## 2. 주요 관측 지표
 
-| 관측 영역 | 주요 지표 | 확인 목적 |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;관&#8288;측&#8288;&nbsp;&#8288;영&#8288;역&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | 주요 지표 | 확인 목적 |
 | --- | --- | --- |
 | 서비스 상태 | api 5xx 비율, 처리하지 못한 예외(5분 창), 1분 요약 수신 시각, 준비 상태 탐침, 준비된 Pod 수, api 요청 수와 지연 시간 p95(요청 100건 중 95건이 이 시간 안에 끝남), 동시 요청 수, ALB 요청 수·응답 시간·5xx | 서비스 요청 처리 및 오류 발생 여부 확인. 사용자 에러·지연과 DB 연결 장애를 구분한다. 매무새가 멈춰 아무것도 보내지 못하는 경우도 찾는다 |
 | 자원 사용량 | Pod 메모리(limit 대비), Pod 재시작·OOMKilled, 노드 CPU·메모리·디스크, RDS CPU·연결 수·남은 저장 공간. 보는 곳: RDS는 "공통 기반 (AWS)", 매무새 Pod 준비·재시작과 DB 연결은 "감시 대상 상태", Pod 메모리는 기본 대시보드 "Kubernetes / Compute Resources / Pod", 노드 CPU·메모리·디스크는 "Node Exporter / Nodes" | 서버 자원 상태 및 자원 부족 여부 확인. 상태를 가진 계층의 포화를 확인한다 |
@@ -37,7 +37,7 @@
 
 **알림 17종**
 
-| 구분 | 알림 |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;구&#8288;분&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | 알림 |
 | --- | --- |
 | 매무새 7종 | 5xx 비율(MaemusaeHighErrorRate), 처리하지 못한 예외(MaemusaeUnhandledException), 1분 요약 수신 끊김(MaemusaeSummaryMissing), 준비 상태 실패(MaemusaeApiNotReady), 준비된 Pod 0(MaemusaeNoAvailableReplicas), 메모리 한도 근접(MaemusaeMemoryNearLimit), OOMKilled(KubePodOOMKilled) |
 | 보안 2종 | 열린 P1·P2 사건(SecurityIncidentOpen), 로그인 실패 급증(SecurityLoginFailureSurge) |
@@ -231,6 +231,7 @@ CPU는 0.003코어에서 최대 약 0.33코어까지 올랐다가 시험이 끝�
 
 | 버전 | 날짜 | 구분 | 변경 내용 |
 | --- | --- | --- | --- |
+| 1.3 | 2026-12-26 | 수정 | 좁은 표의 줄 넘김을 고쳤다. 내용은 바꾸지 않았다. |
 | 1.2 | 2026-12-26 | 보완 | 부하 시험 때의 api Pod와 app 노드 CPU·메모리 화면을 추가했다. |
 | 1.1 | 2026-12-26 | 보완 | 화면을 같은 시간대의 고해상도로 바꾸고 관측 도구 Pod 목록을 추가했다. |
 | 1.0 | 2026-12-25 | 보완 | 대시보드 구성, 관측 지표, 알림 검증과 부하 시험 결과를 정리했다. |
