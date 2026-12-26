@@ -1,15 +1,15 @@
 # 2. 운영 및 장애 대응 보고서
 
-문서 버전 v1.3 · 2026-12-26
+문서 버전 v1.4 · 2026-12-26
 
 ## 1. 운영 환경 개요
 
-| 항목 | 내용 |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;항&#8288;목&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | 내용 |
 | --- | --- |
 | 프로젝트명 | 와치냥(WatchNyang) |
 | 팀명 | 새벽배송 |
 | 운영 환경 | AWS 서울 리전 VPC, EKS 1.35(dev). 노드그룹 3개, 모두 t4g.large. 매무새(app)는 2a, 와치냥(ops)과 관측(platform)은 2c에 두어 2a가 멈춰도 알릴 수 있게 했다. 진입 경로는 ALB(2a·2c, ACM 인증서로 HTTPS 종료, WAF) → web·api이다. 통합 API와 와치냥 웹 시연 환경(`watchnyang.click`)도 같은 ALB를 쓰되 등록한 IP만 받는다. 통합 API는 정한 경로만 연다. DB는 PostgreSQL 17 db.t4g.micro 2대(`maemusae-service` 2a, `watchnyang-ops` 2c)이다. 인프라는 Terraform으로 관리한다(`bootstrap`, `10-base`, `20-eks`, `30-platform`) |
-| 운영 시간 | 평소 평일 13:40~17:30(코어타임)에만 NAT Gateway, EKS, 노드, 플랫폼 차트와 RDS 2대를 켠다. VPC, S3, ECR, Secrets Manager, WAF, Prometheus용 EBS 볼륨은 항상 유지한다. 시험 기간(2026-12-17~12-28)에는 저장소 변수 `EKS_ALWAYS_ON`으로 2026-12-29 00:00까지 계속 가동한다(시간당 약 0.5달러). 월 예산 경보는 275달러이다. 클러스터를 켜고 끄는 GitHub Actions `eks.yml`은 2026-12-24 22:30까지 최근 60번 모두 성공했다 |
+| 운영 시간 | 평소 평일 13:40\~17:30(코어타임)에만 NAT Gateway, EKS, 노드, 플랫폼 차트와 RDS 2대를 켠다. VPC, S3, ECR, Secrets Manager, WAF, Prometheus용 EBS 볼륨은 항상 유지한다. 시험 기간(2026-12-17\~12-28)에는 저장소 변수 `EKS_ALWAYS_ON`으로 2026-12-29 00:00까지 계속 가동한다(시간당 약 0.5달러). 월 예산 경보는 275달러이다. 클러스터를 켜고 끄는 GitHub Actions `eks.yml`은 2026-12-24 22:30까지 최근 60번 모두 성공했다 |
 | 배포 방식 | GitHub Actions로 이미지를 빌드해 ECR에 push → 이미지 digest(이미지마다 다른 고유 값) 변경 PR → Argo CD GitOps 동기화 |
 | 주요 관측 도구 | Prometheus, Grafana, Loki(Alloy 수집, 보조), Alertmanager, kube-state-metrics, node-exporter, OpenTelemetry SDK와 와치냥 통합 API(로그·트레이스·지표 수신, 이벤트 집계), CloudWatch(RDS 경보·클러스터 밖 점검·Alertmanager 생존 신호). 2026-12-25 00:30에 Argo CD 앱 13개가 모두 Synced·Healthy, 관측 Pod 14개가 모두 Running이었다 |
 | 장애 알림 방식 | 매무새 api가 이벤트와 1분 요약을 통합 API(`ops-api`)로 보내고, Prometheus 규칙이 이를 세어 판단 → Alertmanager → Discord 경보 채널. 매무새 알림 5개는 OPS 웹훅으로도 보내 AI 분류·원인 분석 → Discord 장애 카드로 이어진다. Discord로 가는 모든 알림은 통합 API DB에 이력으로도 남는다 |
@@ -28,7 +28,7 @@
 
 ## 2. 배포 및 운영 절차
 
-| 구분 | 주요 절차 |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;구&#8288;분&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | 주요 절차 |
 | --- | --- |
 | 서비스 배포 | ① GitHub Actions가 이미지를 빌드해 ECR에 push(OIDC)<br>② 담당자가 INFRA 레포 `gitops/apps/images.yaml`의 이미지 digest를 바꾸는 PR을 열고 병합한다<br>③ Argo CD가 동기화한다(롤링 업데이트, migrate Job 선행)<br>④ api Ready, 준비 상태 탐침, 5xx 비율을 확인한다.<br>최근 사례: api를 OTel SDK가 든 이미지로 교체(INFRA PR #111, 2026-12-21 15:19 병합), ops 이미지 교체(PR #156, 12-24 12:52 병합), 와치냥 웹 이미지 교체(PR #161, 12-24 21:23 병합). 12-21부터 12-24까지 매무새 앱이 동기화된 PR 9건은 병합 뒤 21초에서 5분 48초 사이(중앙값 2분 45초)에 Argo CD가 동기화했다.<br>앱 레포 CI가 PR을 자동으로 열고 검사 후 자동 병합하는 방식(SPEC ADR 0003)은 설계와 검사 워크플로까지 준비했고, PR을 여는 App은 아직 쓰지 않는다 |
 | 모니터링 | Grafana 대시보드에서 서비스 상태·자원·저장소·감시 체계를 확인한다. 클러스터 밖에서는 Lambda 점검이 평일 코어타임 창(14:10~17:25)에 서비스 주소를 5분마다 열고, 연속 실패 시 CloudWatch 경보가 SNS로 알린다. Alertmanager는 생존 신호를 CloudWatch로 보내고, 신호가 끊기면 CloudWatch가 알린다(기준 20분, 12-25 시험에서는 31분) |
@@ -50,7 +50,7 @@
 
 **시나리오 B: Pod 강제 종료 (2026-12-25 실시)**
 
-| 항목 | 내용 |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;항&#8288;목&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | 내용 |
 | --- | --- |
 | 장애 유형 | api Pod 비정상 종료(또는 OOM) |
 | 재현 목적 | Kubernetes 자동 복구 검증 |
@@ -59,7 +59,7 @@
 
 **시나리오 C: 시험 Pod의 메모리 초과와 반복 종료 (2026-12-21 실시)**
 
-| 항목 | 내용 |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;항&#8288;목&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | 내용 |
 | --- | --- |
 | 장애 유형 | 메모리 한도 초과 종료(OOMKilled), 설정 파일이 없어 시작 직후 종료 |
 | 재현 목적 | Kubernetes 자동 재시작, 알림, AI 분석 카드 연결 검증 |
@@ -68,7 +68,7 @@
 
 **시나리오 D: api 5xx 비율 증가 (2026-12-25 실시)**
 
-| 항목 | 내용 |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;항&#8288;목&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | 내용 |
 | --- | --- |
 | 장애 유형 | api가 5xx를 계속 응답 |
 | 재현 목적 | 5xx 비율 알림(MaemusaeHighErrorRate)과 OPS 카드 연결 검증 |
@@ -264,7 +264,7 @@ Argo CD 배포 기록이다(촬영 2026-12-26). 위는 봇이 병합한 롤백(`
 
 **④ 검증 결과**
 
-| 항목 | A: 잘못된 배포 | B: api Pod 강제 종료 | C: 시험 Pod 메모리 초과·반복 종료 | D: api 5xx 비율 증가 |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;항&#8288;목&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | A: 잘못된 배포 | B: api Pod 강제 종료 | C: 시험 Pod 메모리 초과·반복 종료 | D: api 5xx 비율 증가 |
 | --- | --- | --- | --- | --- |
 | 장애 탐지 | 성공 (첫 500에서 1차 2분 7초, 2차 19초. 1차는 첫 예외 10건을 놓침) | 부분 성공 (준비 상태 탐침이 실패를 기록, 알림은 대기 상태까지) | 성공 | 성공 |
 | 알림 동작 | 성공 (롤백 카드 2건, 시험마다 1건) | 울리지 않음 (알림 기준 시간보다 먼저 복구) | 성공 (OPS 카드 3건, Discord 전송 실패 0건) | 성공 (OPS 카드 1건, Discord 전송 실패 0건) |
@@ -298,7 +298,7 @@ Argo CD 배포 기록이다(촬영 2026-12-26). 위는 봇이 병합한 롤백(`
 
 ## 4. 운영 환경 개선 결과
 
-| 구분 | 발견한 문제 또는 개선 사항 | 개선 내용 | 검증 결과 |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;구&#8288;분&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | 발견한 문제 또는 개선 사항 | 개선 내용 | 검증 결과 |
 | --- | --- | --- | --- |
 | 장애 대응 | 감시 체계나 보고 경로가 멈추면 장애가 나도 알림이 조용히 끊긴다. 감시하는 쪽과 감시받는 쪽이 같은 가용 영역(2a)에 있어 함께 멈출 수 있었다 | ① Alertmanager 생존 신호가 끊기면 CloudWatch가 알림(INFRA #63) ② 매무새 1분 요약이 5분 넘게 오지 않으면 알림(#96) ③ 와치냥 노드와 NAT를 2c로 옮겨 매무새와 분리(#58) ④ 통합 API·Redis 중단과 분석 실패 큐 알림(12-13 OPS 첫 배포, 커밋 `6d79fc2`), 가드레일 응답 없음 알림(#137) ⑤ 알림을 무슨 일, 영향, 할 일 순서의 한글로 변경(#99) ⑥ Discord로 가는 모든 알림을 DB에 이력으로 저장(#155) | 12-25에 생존 신호를 일부러 끊어 CloudWatch가 끊김과 복구를 모두 알리는 것을 확인했다(아래 "생존 신호 끊김 시험"). 최근 7일 동안 Alertmanager의 Discord·웹훅·SNS 전송 실패는 0건이다. 알림 이력 저장은 배포 뒤 12-24 13:05, 17:05, 21:05에 모두 성공했다. 같은 날 매무새 1분 요약을 일부러 끊어 알림과 해소가 Discord로 전송되는 것도 확인했다(아래 "1분 요약 끊김 시험") |
 | 배포 안정성 | 배포할 때 옛 Pod가 ALB 대상에서 빠지기 전에 꺼져 요청 하나가 502로 끝났다 | 새 Pod는 ALB 대상 검사를 통과해야 준비 상태가 되고, 옛 Pod는 15초 동안 요청을 더 받은 뒤 꺼지게 했다(#138) | 12-22 18:52에 새 ALB로 바꾼 뒤 12-25 00:30까지 ALB 자체 5xx와 대상 5xx는 0건이다. 그사이 12-23 14:12에 api Pod가 한 번 교체됐지만 앞뒤 5분 동안 요청이 5건뿐이라 효과를 증명하지 못했다. 그래서 12-25 13:19에 요청을 계속 보내면서 api를 다시 배포했다. 145건이 모두 성공했고 502는 0건이었다(아래 "재배포 시험") |
@@ -313,7 +313,7 @@ Argo CD 배포 기록이다(촬영 2026-12-26). 위는 봇이 병합한 롤백(`
 
 **보안팀 요구사항 반영: 로그·트레이스 마스킹**
 
-| 구분 | 내용 |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;구&#8288;분&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | 내용 |
 | --- | --- |
 | 요구사항 | 보안팀은 매무새 로그를 가드레일로 가린 뒤 저장하는 조건으로 DB 저장에 동의했다(OPS #43) |
 | 개선 | 12-22에 통합 API가 로그와 트레이스를 가드레일로 가린 뒤 저장하게 했다(INFRA #135). 로그 저장은 보안팀 확인을 받은 뒤 켰다(#136). 가드레일이 응답하지 않으면 원문을 저장하지 않고, Discord로 알린다(#137) |
@@ -375,7 +375,7 @@ Alertmanager가 계속 보내는 생존 신호(`Watchdog`)만 무음으로 두�
 
 Discord의 "해결"은 상태가 정상으로 돌아왔다는 뜻이고, 무엇을 조치했는지는 담지 않는다. 조치와 복구 근거는 다음과 같다.
 
-| 구분 | 내용 |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;구&#8288;분&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | 내용 |
 | --- | --- |
 | 원인 | 시험으로 `Watchdog`을 무음으로 설정함 |
 | 조치 | 17:23:06에 무음을 해제함 |
@@ -473,6 +473,7 @@ Discord로 온 끊김과 해소 알림
 
 | 버전 | 날짜 | 구분 | 변경 내용 |
 | --- | --- | --- | --- |
+| 1.4 | 2026-12-26 | 수정 | 잘못 표시되던 취소선과 좁은 표의 줄 넘김을 고쳤다. 내용은 바꾸지 않았다. |
 | 1.3 | 2026-12-26 | 보완 | 보안팀 요구사항인 로그 마스킹의 개선 내용과 운영 재확인 결과를 추가했다. |
 | 1.2 | 2026-12-26 | 변경 | 팀 합의에 따라 복구 시간 목표를 15분으로 확정했다. |
 | 1.1 | 2026-12-26 | 보완 | 화면을 고해상도로 바꾸고 `eks.yml` 실행 기록과 WAF 차단 화면을 추가했다. |
