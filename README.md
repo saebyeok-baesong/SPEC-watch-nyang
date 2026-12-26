@@ -4,7 +4,7 @@
 
 보안·장애 로그를 모아 보고서 초안을 만들고, 사람이 검토·승인한 뒤 전달하는 서비스 Watch냥의 공통 기준 문서를 한곳에 모았습니다. 풀스택·인프라·보안 세 팀이 함께 보는 레포입니다.
 
-> 문서 버전 v1.1 · 최종 수정 2026-12-24
+> 문서 버전 v1.3 · 최종 수정 2026-12-26
 
 ## 보고서 한 편이 전달되기까지
 
@@ -43,8 +43,9 @@
 
 ### 인프라 최종 산출물
 
-1. [AI 서비스 통합 관측 대시보드](deliverables/infra/01-observability-dashboard.md) — 관측 지표와 알림 17종, 대시보드 화면, 부하 시험과 알림 검증 결과
-2. [운영 및 장애 대응 보고서](deliverables/infra/02-operations-incident-report.md) — 배포·운영 절차, 장애 재현과 원인 분석, 승인형 롤백, 개선 결과와 한계
+1. [인프라 구성 코드 저장소](https://github.com/saebyeok-baesong/INFRA-watch-nyang) — Terraform, Kubernetes 배포(GitOps), CI/CD, 모니터링·알림 설정과 README. Dockerfile은 [매무새](https://github.com/saebyeok-baesong/SERVICE-maemusae), [와치냥 웹](https://github.com/saebyeok-baesong/SERVICE-watch-nyang), [OPS](https://github.com/saebyeok-baesong/OPS-watch-nyang) 저장소에 있습니다
+2. [AI 서비스 통합 관측 대시보드](deliverables/infra/01-observability-dashboard.md) — 관측 지표와 알림 17종, 대시보드 화면, 부하 시험과 알림 검증 결과
+3. [운영 및 장애 대응 보고서](deliverables/infra/02-operations-incident-report.md) — 배포·운영 절차, 장애 재현과 원인 분석, 승인형 롤백, 개선 결과와 한계
 
 ## 개발과 협업
 
@@ -110,10 +111,11 @@
 </details>
 
 <details>
-<summary><strong>README 변경 이력 · v1.2</strong></summary>
+<summary><strong>README 변경 이력 · v1.3</strong></summary>
 
 | 버전 | 날짜 | 구분 | 변경 내용 |
 | --- | --- | --- | --- |
+| 1.3 | 2026-12-26 | 보완 | 인프라 최종 산출물에 코드 저장소 주소를 추가하고, 맨 위 버전 표기를 변경 이력과 맞췄다. |
 | 1.2 | 2026-12-25 | 보완 | 인프라 최종 산출물 2종의 링크를 추가했다. |
 | 1.1 | 2026-12-24 | 보완 | 메인 README에서 풀스택 최종 산출물 3종을 바로 열 수 있도록 링크를 추가하고 요구사항 정의서의 등록 여부를 바로잡았다. |
 | 1.0 | 2026-12-23 | 보완 | 보고서 흐름, 문서 찾기 표, 분야별 산출물, 문서 관리 기준을 첫 화면에 추가. 기존 레포·결정·계약 목록은 유지 |
