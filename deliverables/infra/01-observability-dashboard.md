@@ -1,6 +1,6 @@
 # 1. AI 서비스 통합 관측 대시보드
 
-문서 버전 v1.3 · 2026-12-26
+문서 버전 v1.4 · 2026-12-27
 
 ## 1. 대시보드 개요
 
@@ -43,6 +43,30 @@
 | 보안 2종 | 열린 P1·P2 사건(SecurityIncidentOpen), 로그인 실패 급증(SecurityLoginFailureSurge) |
 | 외부 2종 | 예외(ExternalUnhandledException), 5xx 비율(ExternalHighErrorRate) |
 | 와치냥 6종 | 통합 API 중단(OpsApiDown), Redis 중단(OpsRedisDown), Loki 읽기 지연(OpsLokiSweepStale), 이벤트 거부(OpsEventRejected), 가드레일 응답 없음(OpsGuardrailUnavailable), 실패 큐(OpsDeadLetters) |
+
+### 알림 기준 (어떤 값이 얼마나 이어지면 울리나)
+
+규칙 원본은 INFRA 저장소의 [alert-rules.yaml](https://github.com/saebyeok-baesong/INFRA-watch-nyang/blob/main/gitops/monitoring/alert-rules.yaml)이다. 아래는 2026-12-27의 `main` 기준이다. "바로"는 조건을 만족하면 기다리지 않고 울린다는 뜻이다. 등급은 critical이 긴급, warning이 주의이다.
+
+| 알림 | 울리는 값 | 이어지는 시간 | 등급 |
+| --- | --- | --- | --- |
+| MaemusaeUnhandledException | 매무새 api의 처리하지 못한 예외가 최근 5분에 0건 초과 | 바로 | critical |
+| MaemusaeHighErrorRate | 매무새 api의 5xx 비율이 최근 5분에 5% 초과 | 2분 | warning |
+| MaemusaeSummaryMissing | 마지막 1분 요약을 받은 뒤 300초 초과 | 바로 | warning |
+| MaemusaeApiNotReady | 준비 상태 확인(`/health/ready`) 실패 | 15초 (회복 뒤 5분 동안 유지) | critical |
+| MaemusaeNoAvailableReplicas | 매무새 Deployment에 준비된 Pod가 0개 | 1분 | critical |
+| MaemusaeMemoryNearLimit | 컨테이너 메모리가 한도의 90% 초과 | 10분 | warning |
+| KubePodOOMKilled | 최근 10분 안에 재시작했고 마지막 종료 이유가 메모리 초과(OOMKilled) | 바로 | warning |
+| SecurityIncidentOpen | 닫히지 않은 P1·P2 보안 사건이 0건 초과 | 바로 | critical |
+| SecurityLoginFailureSurge | 로그인 실패가 최근 5분에 50건 초과 | 바로 | warning |
+| ExternalUnhandledException | 외부 시스템의 처리하지 못한 예외가 최근 5분에 0건 초과 | 바로 | critical |
+| ExternalHighErrorRate | 외부 시스템의 5xx 비율이 최근 5분에 5% 초과 | 2분 | warning |
+| OpsApiDown | 통합 API의 지표 수집 실패 또는 지표 없음 | 5분 | critical |
+| OpsRedisDown | 통합 API가 Redis에 연결하지 못함 | 1분 | critical |
+| OpsLokiSweepStale | worker가 Loki를 끝까지 읽은 지 300초 초과 또는 기록 없음 | 5분 | warning |
+| OpsEventRejected | 형식이 틀려 거부한 이벤트가 최근 10분에 0건 초과 | 바로 | warning |
+| OpsGuardrailUnavailable | 가드레일 호출 실패가 최근 5분에 5번 초과 | 1분 | warning |
+| OpsDeadLetters | AI 분석에 실패해 따로 둔 장애가 0건 초과 | 5분 | warning |
 
 ### 최근 관측값 (2026-12-25 00:30 기준)
 
@@ -112,6 +136,57 @@ prometheus-kube-prometheus-stack-prometheus-0               2/2     Running   0 
 | 공통 기반 (AWS) | ALB 요청 수·응답 시간·5xx, WAF 허용·기록·차단, 클러스터 밖 점검 | 입구 문제와 앱 문제를 구분한다. ALB 자체 5xx는 연결할 Pod가 없을 때, 대상 5xx는 앱이 오류를 낼 때 는다 |
 
 클러스터가 꺼진 시간에는 데이터가 없다. 이 구간은 값 0이 아니라 "데이터 없음"으로 읽는다.
+
+### 패널 쿼리 (그래프가 무엇을 센 값인가)
+
+주요 패널의 쿼리이다. 전체 쿼리는 INFRA 저장소의 대시보드 파일([감시 대상 상태](https://github.com/saebyeok-baesong/INFRA-watch-nyang/blob/main/gitops/monitoring/dashboard-targets.yaml), [와치냥 파이프라인](https://github.com/saebyeok-baesong/INFRA-watch-nyang/blob/main/gitops/monitoring/dashboard-ops.yaml), [보안](https://github.com/saebyeok-baesong/INFRA-watch-nyang/blob/main/gitops/monitoring/dashboard-security.yaml), [공통 기반 (AWS)](https://github.com/saebyeok-baesong/INFRA-watch-nyang/blob/main/gitops/monitoring/dashboard-aws.yaml))에 있다. `[5m]`은 최근 5분, `$__range`는 화면에서 고른 기간, `$service`는 화면에서 고른 대상이다.
+
+**감시 대상 상태** (매무새 api가 OTLP로 보낸 지표)
+
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;패&#8288;널&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;무&#8288;엇&#8288;을&#8288;&nbsp;&#8288;센&#8288;&nbsp;&#8288;값&#8288;인&#8288;가&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | 쿼리 |
+| --- | --- | --- |
+| 요청 수/초 | 최근 5분 평균으로 1초에 끝난 요청 수. 주소별로 나눔 | `sum by (http_route) (rate(http_server_request_duration_seconds_count{job="maemusae-api"}[5m]))` |
+| 5xx 비율 | 최근 5분 요청 중 응답 코드가 500번대인 비율 | `(sum(rate(http_server_request_duration_seconds_count{job="maemusae-api", http_response_status_code=~"5.."}[5m])) or vector(0)) / sum(rate(http_server_request_duration_seconds_count{job="maemusae-api"}[5m]))` |
+| p95 지연 | 최근 5분 요청 100건 중 95건이 이 시간 안에 끝남 | `histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{job="maemusae-api"}[5m])))` |
+| 동시 요청 | 지금 처리하고 있는 요청 수 | `sum(http_server_active_requests{job="maemusae-api"})` |
+| DB 연결 | api의 DB 연결 수. 상태별로 나눔 | `sum by (db_client_connection_state) (db_client_connection_count{job="maemusae-api"})` |
+| 매무새 파드 재시작 | 고른 기간의 컨테이너 재시작 횟수. Pod별로 나눔 | `sum by (pod) (increase(kube_pod_container_status_restarts_total{namespace="maemusae"}[$__range])) > 0` |
+
+**와치냥 파이프라인** (통합 API의 지표와 worker 로그)
+
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;패&#8288;널&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;무&#8288;엇&#8288;을&#8288;&nbsp;&#8288;센&#8288;&nbsp;&#8288;값&#8288;인&#8288;가&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | 쿼리 |
+| --- | --- | --- |
+| 1분 요약 마지막 수신 뒤 경과 | 매무새의 1분 요약을 마지막으로 받은 뒤 지난 초 | `time() - max by (service) (service_http_summary_received_timestamp_seconds{job="ops-api"})` |
+| 받은 이벤트 | 최근 1시간에 통합 API가 받은 이벤트 수 | `sum by (service) (increase(ingest_events_total{job="ops-api"}[1h]))` |
+| 거부한 이벤트 | 최근 1시간에 거부한 이벤트 수. 이유별로 나눔 | `sum by (service, reason) (increase(ingest_rejected_total{job="ops-api"}[1h]))` |
+| 큐 (대기) | AI 분석을 기다리는 장애 수 | `sum(ops_queue_waiting{job="ops-api"})` |
+| dead letter | AI 분석에 실패해 따로 둔 장애 수 | `sum(ops_queue_dead_letters{job="ops-api"})` |
+
+"처리 시간 p95"는 지표가 아니라 worker 로그로 계산한다. 분석이 끝난 장애마다 남는 `inf.incident.closed` 로그에서 걸린 시간(초)을 꺼내, 고른 기간의 95번째 백분위 값을 구한다.
+
+```logql
+quantile_over_time(0.95, {namespace="watchnyang"} |= `inf.incident.closed`
+  | json event_name, incident_id, elapsed="infra.elapsed_sec"
+  | event_name=`inf.incident.closed` | unwrap elapsed | __error__=`` [$__range]) by ()
+```
+
+**보안**
+
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;패&#8288;널&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;무&#8288;엇&#8288;을&#8288;&nbsp;&#8288;센&#8288;&nbsp;&#8288;값&#8288;인&#8288;가&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | 쿼리 |
+| --- | --- | --- |
+| 심각도별 열린 보안 사건 | 아직 닫지 않은 보안 사건 수 | `sum by (service, severity) (security_incidents_open{job="ops-api", service=~"$service"})` |
+| 로그인 실패 추이 | 최근 5분의 로그인 실패 수 | `sum by (service) (increase(ingest_events_total{job="ops-api", service=~"$service", event_name="auth.login_failed"}[5m]))` |
+
+**공통 기반 (AWS)** (CloudWatch 지표라 쿼리 대신 지표 이름과 계산 방법을 적는다)
+
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;패&#8288;널&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;무&#8288;엇&#8288;을&#8288;&nbsp;&#8288;센&#8288;&nbsp;&#8288;값&#8288;인&#8288;가&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | CloudWatch 지표 |
+| --- | --- | --- |
+| RDS CPU | DB 서버의 평균 CPU 사용률 | `AWS/RDS` `CPUUtilization` 평균 |
+| RDS 연결 수 | DB에 연결된 수의 평균 | `AWS/RDS` `DatabaseConnections` 평균 |
+| ALB 요청 수 | 입구 ALB가 받은 요청의 합 | `AWS/ApplicationELB` `RequestCount` 합계 |
+| ALB 자체 5xx | 앱에 닿지 못해 ALB가 직접 낸 5xx의 합 | `AWS/ApplicationELB` `HTTPCode_ELB_5XX_Count` 합계 |
+| ALB 대상 5xx | 앱이 낸 5xx의 합 | `AWS/ApplicationELB` `HTTPCode_Target_5XX_Count` 합계 |
+| WAF 차단 | WAF가 막은 요청의 합. 전체와 규칙 2개를 따로 보여 준다 | `AWS/WAFV2` `BlockedRequests` 합계 |
 
 **확대 화면** (촬영 2026-12-26, 표시 구간 12-25 12:45~13:15)
 
@@ -197,7 +272,15 @@ CPU는 0.003코어에서 최대 약 0.33코어까지 올랐다가 시험이 끝�
 
   KubePodCrashLooping은 같은 상태가 15분 이어져야 울리는 기본 규칙이라 접수가 늦다. 알림이 울린 뒤 카드가 올라가기까지는 세 건 모두 36~37초였고, 그중 30초는 Alertmanager가 알림을 묶으려고 기다리는 시간이다. 16:50부터 17:55까지 Alertmanager는 Discord로 16번 보냈고 전송 실패는 0건이었다.
 
-![시험 Pod의 재시작 횟수와 알림 구간](assets/20261221-fault-test.png)
+아래 두 화면은 Prometheus에 남은 12-21의 기록을 Grafana에서 조회해 2026-12-27에 찍었다(표시 구간 16:50부터 17:49까지).
+
+`fault-oom`의 재시작 횟수(누적)이다. 17:42에 Pod를 지워 그 뒤에는 값이 없다.
+
+![시험 Pod의 재시작 횟수](assets/20261221-fault-test.png)
+
+울리고 있던 알림의 수를 이름별로 쌓은 것이다. 색이 칠해진 구간이 알림이 울린 시간이다. MaemusaeNoAvailableReplicas와 KubePodCrashLooping은 시험 Pod 2개에서 각각 울려 2건씩이다.
+
+![시험 때 울린 알림의 수](assets/20261221-fault-alerts.png)
 
 - 필수 대상인 오류율 증가 알림은 2026-12-25 13:03~13:04에 운영 api가 실제로 낸 502 31건으로 확인했다. 알림이 울릴 때 5xx 비율은 약 57%였다. 알림은 2분 지속 조건을 채운 13:06:27에 울렸고 38초 뒤 카드가 올라갔다. Discord 전송 실패는 0건이었다. 자세한 내용은 운영·장애대응 보고서의 시나리오 D에 있다.
 
@@ -231,6 +314,7 @@ CPU는 0.003코어에서 최대 약 0.33코어까지 올랐다가 시험이 끝�
 
 | 버전 | 날짜 | 구분 | 변경 내용 |
 | --- | --- | --- | --- |
+| 1.4 | 2026-12-27 | 보완 | 알림 17종의 기준과 주요 패널의 쿼리를 추가했다. 메모리 초과 시험의 그래프를 Grafana 화면으로 바꿨다. |
 | 1.3 | 2026-12-26 | 수정 | 좁은 표의 줄 넘김을 고쳤다. 내용은 바꾸지 않았다. |
 | 1.2 | 2026-12-26 | 보완 | 부하 시험 때의 api Pod와 app 노드 CPU·메모리 화면을 추가했다. |
 | 1.1 | 2026-12-26 | 보완 | 화면을 같은 시간대의 고해상도로 바꾸고 관측 도구 Pod 목록을 추가했다. |
