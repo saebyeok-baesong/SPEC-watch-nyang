@@ -1,6 +1,6 @@
 # 와치냥 프로젝트 산출물
 
-문서 버전 v1.4 · 2026-12-26
+문서 버전 v1.5 · 2026-12-27
 
 ## 풀스택
 
@@ -22,6 +22,8 @@
 
 서비스 이미지의 Dockerfile과 빌드 워크플로는 [매무새](https://github.com/saebyeok-baesong/SERVICE-maemusae), [와치냥 웹](https://github.com/saebyeok-baesong/SERVICE-watch-nyang), [OPS](https://github.com/saebyeok-baesong/OPS-watch-nyang) 저장소에 있습니다.
 
+알림 규칙은 [alert-rules.yaml](https://github.com/saebyeok-baesong/INFRA-watch-nyang/blob/main/gitops/monitoring/alert-rules.yaml), 직접 만든 Grafana 대시보드 5개는 [gitops/monitoring](https://github.com/saebyeok-baesong/INFRA-watch-nyang/tree/main/gitops/monitoring) 폴더에 있습니다.
+
 ## 분야별 안내
 
 [풀스택](../docs/fullstack.md) · [인프라](../docs/infra.md) · [보안](../docs/security.md) · [문서 관리 기준](../docs/document-management.md)
@@ -30,6 +32,7 @@
 
 | 버전 | 날짜 | 구분 | 변경 내용 |
 | --- | --- | --- | --- |
+| 1.5 | 2026-12-27 | 보완 | 알림 규칙과 대시보드 파일의 위치를 추가했다. |
 | 1.4 | 2026-12-26 | 보완 | 인프라 구성 코드 저장소와 Dockerfile이 있는 저장소의 주소를 추가했다. |
 | 1.3 | 2026-12-25 | 보완 | 인프라 산출물 2종과 화면 자료를 추가했다. |
 | 1.2 | 2026-12-24 | 수정 | 한글 파일명이 깨지는 문제를 줄이기 위해 풀스택 문서 3종의 파일명을 영문으로 바꾸고 목록과 문서 간 링크를 갱신했다. |
