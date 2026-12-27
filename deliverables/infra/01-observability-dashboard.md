@@ -143,7 +143,7 @@ prometheus-kube-prometheus-stack-prometheus-0               2/2     Running   0 
 
 **감시 대상 상태** (매무새 api가 OTLP로 보낸 지표)
 
-| 패널 | 무엇을 센 값인가 | 쿼리 |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;패&#8288;널&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;무&#8288;엇&#8288;을&#8288;&nbsp;&#8288;센&#8288;&nbsp;&#8288;값&#8288;인&#8288;가&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | 쿼리 |
 | --- | --- | --- |
 | 요청 수/초 | 최근 5분 평균으로 1초에 끝난 요청 수. 주소별로 나눔 | `sum by (http_route) (rate(http_server_request_duration_seconds_count{job="maemusae-api"}[5m]))` |
 | 5xx 비율 | 최근 5분 요청 중 응답 코드가 500번대인 비율 | `(sum(rate(http_server_request_duration_seconds_count{job="maemusae-api", http_response_status_code=~"5.."}[5m])) or vector(0)) / sum(rate(http_server_request_duration_seconds_count{job="maemusae-api"}[5m]))` |
@@ -154,7 +154,7 @@ prometheus-kube-prometheus-stack-prometheus-0               2/2     Running   0 
 
 **와치냥 파이프라인** (통합 API의 지표와 worker 로그)
 
-| 패널 | 무엇을 센 값인가 | 쿼리 |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;패&#8288;널&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;무&#8288;엇&#8288;을&#8288;&nbsp;&#8288;센&#8288;&nbsp;&#8288;값&#8288;인&#8288;가&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | 쿼리 |
 | --- | --- | --- |
 | 1분 요약 마지막 수신 뒤 경과 | 매무새의 1분 요약을 마지막으로 받은 뒤 지난 초 | `time() - max by (service) (service_http_summary_received_timestamp_seconds{job="ops-api"})` |
 | 받은 이벤트 | 최근 1시간에 통합 API가 받은 이벤트 수 | `sum by (service) (increase(ingest_events_total{job="ops-api"}[1h]))` |
@@ -172,14 +172,14 @@ quantile_over_time(0.95, {namespace="watchnyang"} |= `inf.incident.closed`
 
 **보안**
 
-| 패널 | 무엇을 센 값인가 | 쿼리 |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;패&#8288;널&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;무&#8288;엇&#8288;을&#8288;&nbsp;&#8288;센&#8288;&nbsp;&#8288;값&#8288;인&#8288;가&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | 쿼리 |
 | --- | --- | --- |
 | 심각도별 열린 보안 사건 | 아직 닫지 않은 보안 사건 수 | `sum by (service, severity) (security_incidents_open{job="ops-api", service=~"$service"})` |
 | 로그인 실패 추이 | 최근 5분의 로그인 실패 수 | `sum by (service) (increase(ingest_events_total{job="ops-api", service=~"$service", event_name="auth.login_failed"}[5m]))` |
 
 **공통 기반 (AWS)** (CloudWatch 지표라 쿼리 대신 지표 이름과 계산 방법을 적는다)
 
-| 패널 | 무엇을 센 값인가 | CloudWatch 지표 |
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;패&#8288;널&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;무&#8288;엇&#8288;을&#8288;&nbsp;&#8288;센&#8288;&nbsp;&#8288;값&#8288;인&#8288;가&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | CloudWatch 지표 |
 | --- | --- | --- |
 | RDS CPU | DB 서버의 평균 CPU 사용률 | `AWS/RDS` `CPUUtilization` 평균 |
 | RDS 연결 수 | DB에 연결된 수의 평균 | `AWS/RDS` `DatabaseConnections` 평균 |
